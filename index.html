@@ -537,82 +537,189 @@
       document.getElementById('letterBody').classList.add('open');
     });
 
+    const heartOverlay = document.getElementById('heartOverlay');
+    const heartFrame = document.getElementById('heartFrame');
+    let heartLoaded = false;
+
     // ---------------------------------------------------------
-    // 1. Единая музыка (Web Audio API: AudioContext + GainNode)
-    //    Работает на iPhone / iOS Safari с плавным приглушением!
+    // 0. Музыкальная шкатулка на первой странице (без кнопки)
+    // ---------------------------------------------------------
+    let boxCtx = null;
+    let boxPlaying = false;
+    let boxTimer = null;
+    const boxMelody = [
+      [523.25, 0.4], [659.25, 0.4], [783.99, 0.6], [659.25, 0.4],
+      [698.46, 0.4], [880.00, 0.6], [783.99, 0.8],
+      [659.25, 0.4], [587.33, 0.4], [523.25, 0.8]
+    ];
+    let boxNoteIdx = 0;
+
+    function playBoxNote(freq, dur) {
+      if (!boxCtx || !boxPlaying) return;
+      const now = boxCtx.currentTime;
+      const osc = boxCtx.createOscillator();
+      const gain = boxCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.055, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur * 1.4);
+      osc.connect(gain);
+      gain.connect(boxCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur * 1.5);
+    }
+
+    function loopBoxMelody() {
+      if (!boxPlaying) return;
+      const [freq, dur] = boxMelody[boxNoteIdx % boxMelody.length];
+      playBoxNote(freq, dur);
+      boxNoteIdx++;
+      boxTimer = setTimeout(loopBoxMelody, dur * 1000);
+    }
+
+    function startBoxMusic() {
+      if (heartOverlay.classList.contains('open')) return;
+      if (!boxCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        boxCtx = new AC();
+      }
+      if (boxCtx.state === 'suspended') boxCtx.resume().catch(() => {});
+      if (!boxPlaying) {
+        boxPlaying = true;
+        loopBoxMelody();
+      }
+    }
+
+    function stopBoxMusic() {
+      boxPlaying = false;
+      clearTimeout(boxTimer);
+    }
+
+    // Автозапуск при открытии (и разблокировка на iPhone по первому касанию)
+    startBoxMusic();
+    window.addEventListener('pointerdown', startBoxMusic, { passive: true });
+    window.addEventListener('touchstart', startBoxMusic, { passive: true });
+
+    // ---------------------------------------------------------
+    // 1. Музыка ТОЛЬКО для 3D-сердца (iPhone-ready Web Audio API)
+    //    Использует AudioBuffer + GainNode для идеального приглушения на iOS
     // ---------------------------------------------------------
     const BASE_MUSIC_VOL = 0.45;
     const DUCK_MUSIC_VOL = 0.10;
 
-    const bgMusic = new Audio('music.mp3');
-    bgMusic.loop = true;
-    bgMusic.preload = 'auto';
-    bgMusic.playsInline = true;
-
     let audioCtx = null;
-    let musicSource = null;
     let musicGain = null;
-    let musicStarted = false;
+    let musicBuffer = null;
+    let musicBufferSource = null;
+    let musicBufferOffset = 0;
+    let musicBufferStartTime = 0;
+    let musicLoading = false;
+    let musicPlaying = false;
+    let fallbackAudio = null;
 
-    function initAudioGraph() {
+    function ensureAudioCtx() {
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
+        if (!AC) return null;
         audioCtx = new AC();
       }
-      if (!musicSource && audioCtx) {
-        try {
-          musicSource = audioCtx.createMediaElementSource(bgMusic);
-          musicGain = audioCtx.createGain();
-          musicGain.gain.setValueAtTime(BASE_MUSIC_VOL, audioCtx.currentTime);
-          musicSource.connect(musicGain);
-          musicGain.connect(audioCtx.destination);
-        } catch (e) {
-          // Фоллбек, если браузер ограничил создание source
+      if (!musicGain && audioCtx) {
+        musicGain = audioCtx.createGain();
+        musicGain.gain.setValueAtTime(BASE_MUSIC_VOL, audioCtx.currentTime);
+        musicGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playBufferFromOffset() {
+      if (!audioCtx || !musicBuffer || !musicGain || musicPlaying) return;
+      const src = audioCtx.createBufferSource();
+      src.buffer = musicBuffer;
+      src.loop = true;
+      src.connect(musicGain);
+      const offset = musicBufferOffset % musicBuffer.duration;
+      src.start(0, offset);
+      musicBufferStartTime = audioCtx.currentTime - offset;
+      musicBufferSource = src;
+      musicPlaying = true;
+    }
+
+    async function startHeartMusic() {
+      const ctx = ensureAudioCtx();
+      if (!ctx) {
+        startFallbackMusic();
+        return;
+      }
+
+      if (musicBuffer) {
+        playBufferFromOffset();
+        return;
+      }
+
+      if (musicLoading) return;
+      musicLoading = true;
+
+      try {
+        const resp = await fetch('music.mp3');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const arrayBuf = await resp.arrayBuffer();
+        musicBuffer = await ctx.decodeAudioData(arrayBuf);
+        if (heartOverlay.classList.contains('open')) {
+          playBufferFromOffset();
         }
+      } catch (err) {
+        // Фоллбек на случай локального открытия через file://
+        startFallbackMusic();
+      } finally {
+        musicLoading = false;
       }
     }
 
-    function startBgMusic() {
-      initAudioGraph();
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
+    function startFallbackMusic() {
+      if (!fallbackAudio) {
+        fallbackAudio = new Audio('music.mp3');
+        fallbackAudio.loop = true;
+        fallbackAudio.playsInline = true;
+        fallbackAudio.volume = BASE_MUSIC_VOL;
       }
-      bgMusic.play().then(() => {
-        musicStarted = true;
-      }).catch(() => {
-        // На iOS автоплей сработает при первом касании экрана
-      });
+      fallbackAudio.play().catch(() => {});
+      musicPlaying = true;
+    }
+
+    function pauseHeartMusic() {
+      if (musicBufferSource && audioCtx && musicBuffer) {
+        try {
+          musicBufferOffset = (audioCtx.currentTime - musicBufferStartTime) % musicBuffer.duration;
+          musicBufferSource.stop();
+          musicBufferSource.disconnect();
+        } catch (e) {}
+        musicBufferSource = null;
+      }
+      if (fallbackAudio) {
+        fallbackAudio.pause();
+      }
+      musicPlaying = false;
     }
 
     function setHeartMusicVolume(targetVol, durationMs = 260) {
-      initAudioGraph();
+      const vol = Math.max(0, Math.min(1, targetVol));
       if (musicGain && audioCtx) {
         const now = audioCtx.currentTime;
         const dur = Math.max(0.05, durationMs / 1000);
         musicGain.gain.cancelScheduledValues(now);
         musicGain.gain.setValueAtTime(musicGain.gain.value, now);
-        musicGain.gain.linearRampToValueAtTime(Math.max(0, Math.min(1, targetVol)), now + dur);
-      } else {
-        // Резерв для браузеров без GainNode
-        bgMusic.volume = Math.max(0, Math.min(1, targetVol));
+        musicGain.gain.linearRampToValueAtTime(vol, now + dur);
+      } else if (fallbackAudio) {
+        fallbackAudio.volume = vol;
       }
     }
 
-    // Автоматический запуск при загрузке страницы
-    startBgMusic();
-
-    // Страховка для iPhone/Safari: запуск при первом любом взаимодействии
-    const unlockAudio = () => {
-      if (!musicStarted || (audioCtx && audioCtx.state === 'suspended') || bgMusic.paused) {
-        startBgMusic();
-      }
-    };
-    window.addEventListener('pointerdown', unlockAudio, { passive: true });
-    window.addEventListener('touchstart', unlockAudio, { passive: true });
-    window.addEventListener('click', unlockAudio, { passive: true });
-
-    // Слушаем команды из 3D-сердца на приглушение/возврат громкости
+    // Приглушение музыки во время речи внутри 3D-сердца
     window.addEventListener('message', (e) => {
       if (e.data && e.data.type === 'heartMusicDuck') {
         if (e.data.duck) {
@@ -999,7 +1106,7 @@
   <title>Ақерке — 3D Heart</title>
   <script id="config" type="application/json">
     {
-      "name": "Ақерке",
+      "name": "Ақерке❤️",
       "startDate": "2023-10-20",
       "letter": "Спасибо за тот день — 20 октября 2023 года, когда мы встретились. 💫❤️\\nС тех пор каждое общение с тобой делает мои дни светлее и теплее. 🥰✨ Честно признаюсь: ты мне очень нравишься, и я правда бесконечно рад, что ты есть в моей жизни. 🌹🤍"
     }
@@ -1204,9 +1311,20 @@
     }
 
     let beatCtx=null;
-    const ensureBeatCtx=()=>{ if(!beatCtx) beatCtx=new (window.AudioContext||window.webkitAudioContext)(); if(beatCtx.state==='suspended') beatCtx.resume(); };
+    let isHeartActive=true;
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'heartActive') {
+        isHeartActive = Boolean(e.data.active);
+        if (!isHeartActive && beatCtx && beatCtx.state === 'running') {
+          beatCtx.suspend().catch(() => {});
+        } else if (isHeartActive && beatCtx && beatCtx.state === 'suspended') {
+          beatCtx.resume().catch(() => {});
+        }
+      }
+    });
+    const ensureBeatCtx=()=>{ if(!isHeartActive)return; if(!beatCtx) beatCtx=new (window.AudioContext||window.webkitAudioContext)(); if(beatCtx.state==='suspended') beatCtx.resume(); };
     window.addEventListener('pointerdown', ensureBeatCtx, { once: true });
-    const playBeat=()=>{ if(!beatCtx)return; const n=beatCtx.currentTime; [0,0.22].forEach((o,i)=>{ const osc=beatCtx.createOscillator(), g=beatCtx.createGain(); osc.type='sine'; osc.frequency.setValueAtTime(i===0?68:54,n+o); osc.frequency.exponentialRampToValueAtTime(30,n+o+0.14); g.gain.setValueAtTime(0.001,n+o); g.gain.linearRampToValueAtTime(i===0?0.12:0.08,n+o+0.02); g.gain.exponentialRampToValueAtTime(0.001,n+o+0.18); osc.connect(g); g.connect(beatCtx.destination); osc.start(n+o); osc.stop(n+o+0.2); }); };
+    const playBeat=()=>{ if(!isHeartActive || !beatCtx || beatCtx.state !== 'running')return; const n=beatCtx.currentTime; [0,0.22].forEach((o,i)=>{ const osc=beatCtx.createOscillator(), g=beatCtx.createGain(); osc.type='sine'; osc.frequency.setValueAtTime(i===0?68:54,n+o); osc.frequency.exponentialRampToValueAtTime(30,n+o+0.14); g.gain.setValueAtTime(0.001,n+o); g.gain.linearRampToValueAtTime(i===0?0.12:0.08,n+o+0.02); g.gain.exponentialRampToValueAtTime(0.001,n+o+0.18); osc.connect(g); g.connect(beatCtx.destination); osc.start(n+o); osc.stop(n+o+0.2); }); };
 
     let duckTimeout=null;
     const speak=(p)=>{
@@ -1290,23 +1408,26 @@
 </body>
 </html>`;
 
-    const heartOverlay = document.getElementById('heartOverlay');
-    const heartFrame = document.getElementById('heartFrame');
-    let heartLoaded = false;
-
     document.getElementById('openHeartBtn').addEventListener('click', () => {
-      startBgMusic();
-      setHeartMusicVolume(BASE_MUSIC_VOL, 250);
+      stopBoxMusic();
       if (!heartLoaded) {
         heartFrame.srcdoc = HEART_HTML;
         heartLoaded = true;
+      } else if (heartFrame.contentWindow) {
+        heartFrame.contentWindow.postMessage({ type: 'heartActive', active: true }, '*');
       }
       heartOverlay.classList.add('open');
+      setHeartMusicVolume(BASE_MUSIC_VOL, 250);
+      startHeartMusic();
     });
 
     document.getElementById('closeHeartBtn').addEventListener('click', () => {
       heartOverlay.classList.remove('open');
-      setHeartMusicVolume(BASE_MUSIC_VOL, 250);
+      pauseHeartMusic();
+      if (heartFrame.contentWindow) {
+        heartFrame.contentWindow.postMessage({ type: 'heartActive', active: false }, '*');
+      }
+      startBoxMusic();
     });
   </script>
 </body>
