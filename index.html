@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>С Новым 2027 годом ✨</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-top: #071022;
+      --bg-mid: #101e3b;
+      --bg-bot: #1a1026;
+      --gold: #e8c37a;
+      --gold-soft: #f6e3ba;
+      --cream: #f8f4ec;
+      --muted: rgba(248, 244, 236, 0.72);
+      --glass: rgba(15, 25, 48, 0.62);
+      --border: rgba(232, 195, 122, 0.28);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      font-family: 'Montserrat', system-ui, sans-serif;
+      color: var(--cream);
+      background: linear-gradient(165deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
+      overflow-x: hidden;
+    }
+
+    /* Фоновый снег + падающая комета */
+    #skyCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+
+    .aurora {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(232, 195, 122, 0.10), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(165, 94, 150, 0.12), transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Верхняя панель */
+    .topbar {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .pill {
+      pointer-events: auto;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      color: var(--cream);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-family: inherit;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.2s ease, border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .pill:hover { transform: translateY(-1px); border-color: var(--gold); }
+    .pill.active { background: rgba(232, 195, 122, 0.22); border-color: var(--gold); color: var(--gold-soft); }
+
+    .year-badge {
+      pointer-events: auto;
+      cursor: pointer;
+      user-select: none;
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.25rem;
+      letter-spacing: 0.14em;
+      color: var(--gold-soft);
+      text-shadow: 0 0 18px rgba(232, 195, 122, 0.45);
+      padding: 4px 10px;
+    }
+
+    /* Основной контейнер */
+    .stage {
+      position: relative;
+      z-index: 2;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 72px 18px 46px;
+      gap: 18px;
+      pointer-events: none;
+    }
+
+    .stage > * { pointer-events: auto; }
+
+    .hero {
+      text-align: center;
+      max-width: 520px;
+    }
+
+    .eyebrow {
+      font-size: 0.72rem;
+      letter-spacing: 0.26em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(2rem, 6.8vw, 3.1rem);
+      font-weight: 600;
+      line-height: 1.1;
+      text-shadow: 0 0 28px rgba(232, 195, 122, 0.28);
+    }
+
+    .subtitle {
+      margin-top: 8px;
+      font-size: 0.88rem;
+      font-weight: 300;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .wish-hint {
+      font-size: 0.74rem;
+      color: rgba(246, 227, 186, 0.78);
+      background: rgba(15, 25, 48, 0.48);
+      border: 1px dashed rgba(232, 195, 122, 0.32);
+      padding: 6px 14px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+      text-align: center;
+    }
+
+    /* 3D-ёлочка из золотых огоньков */
+    .tree-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 340px;
+      height: 270px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #treeCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    #treeCanvas:active { cursor: grabbing; }
+
+    /* Конверт с новогодним письмом (гармонично интегрирован) */
+    .card-box {
+      width: 100%;
+      max-width: 440px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 20px 22px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.38);
+      text-align: center;
+    }
+
+    .envelope-wrap {
+      cursor: pointer;
+      padding: 10px 8px 6px;
+      transition: transform 0.3s ease;
+    }
+    .envelope-wrap:hover { transform: translateY(-2px); }
+
+    .wax-seal {
+      width: 62px;
+      height: 62px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #d84b68, #8c1e35 68%, #5b0f21 100%);
+      border: 2px solid rgba(232, 195, 122, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      box-shadow: 0 8px 24px rgba(140, 30, 53, 0.5), 0 0 18px rgba(232, 195, 122, 0.22);
+      animation: sealPulse 2.8s ease-in-out infinite;
+    }
+
+    @keyframes sealPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    .letter-body {
+      display: none;
+      text-align: left;
+      animation: fadeUp 0.65s ease forwards;
+    }
+    .letter-body.open { display: block; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .letter-salutation {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.65rem;
+      color: var(--gold-soft);
+      margin-bottom: 10px;
+    }
+
+    .letter-text {
+      font-size: 0.9rem;
+      line-height: 1.68;
+      color: rgba(248, 244, 236, 0.9);
+      white-space: pre-line;
+      margin-bottom: 12px;
+    }
+
+    .letter-sign {
+      text-align: right;
+      white-space: pre-line;
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 1.18rem;
+      color: var(--gold);
+    }
+
+    /* Компактный золотой билет (аккуратно по верху кнопки) */
+    .scratch-section {
+      width: 100%;
+      max-width: 280px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scratch-label {
+      font-size: 0.72rem;
+      color: var(--gold-soft);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .scratch-btn-wrap {
+      position: relative;
+      display: inline-flex;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(232, 195, 122, 0.45);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+    }
+
+    .surprise-btn {
+      background: linear-gradient(135deg, #ff4d7d, #c92654);
+      border: none;
+      color: #fff;
+      padding: 13px 26px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 0 24px rgba(255, 77, 125, 0.45);
+      transition: transform 0.2s ease, box-shadow 0.25s ease;
+    }
+
+    .surprise-btn:hover { transform: scale(1.03); box-shadow: 0 0 32px rgba(255, 77, 125, 0.7); }
+
+    #scratchCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+      transition: opacity 0.55s ease;
+    }
+
+    /* Модальные окна (Ловец желаний и пасхалка) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 10, 22, 0.74);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .modal-overlay.open { opacity: 1; pointer-events: auto; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 410px;
+      background: linear-gradient(160deg, rgba(20, 34, 62, 0.96), rgba(26, 14, 34, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 26px 22px;
+      text-align: center;
+      box-shadow: 0 0 48px rgba(232, 195, 122, 0.2);
+      transform: scale(0.92);
+      transition: transform 0.35s ease;
+    }
+
+    .modal-overlay.open .modal-card { transform: scale(1); }
+
+    .modal-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.9rem;
+      color: var(--gold-soft);
+      margin-bottom: 8px;
+    }
+
+    .modal-desc {
+      font-size: 0.86rem;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-bottom: 16px;
+    }
+
+    .wish-input {
+      width: 100%;
+      min-height: 92px;
+      resize: none;
+      border-radius: 16px;
+      border: 1px solid rgba(232, 195, 122, 0.35);
+      background: rgba(7, 14, 28, 0.68);
+      color: var(--cream);
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 12px 14px;
+      outline: none;
+      margin-bottom: 14px;
+    }
+
+    .wish-input:focus { border-color: var(--gold); }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .gold-btn {
+      background: linear-gradient(135deg, #e8c37a, #c79a48);
+      color: #14121b;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .ghost-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid rgba(248, 244, 236, 0.25);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    /* Улетающее в небо желание */
+    .flying-wish {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      max-width: 82vw;
+      text-align: center;
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: clamp(1.3rem, 5vw, 2rem);
+      color: var(--gold-soft);
+      text-shadow: 0 0 22px rgba(232, 195, 122, 0.9), 0 0 42px rgba(255, 255, 255, 0.65);
+      pointer-events: none;
+      z-index: 40;
+      animation: flyToStars 3.4s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+    }
+
+    @keyframes flyToStars {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: blur(0); }
+      45% { opacity: 0.95; transform: translate(-50%, -180px) scale(0.9); filter: blur(0.4px); }
+      100% { opacity: 0; transform: translate(-50%, -58vh) scale(0.45); filter: blur(4px); }
+    }
+
+    /* Полноэкранный оверлей с 3D-сердцем */
+    .heart-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: #090004;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+
+    .heart-overlay.open { opacity: 1; pointer-events: auto; }
+
+    .heart-overlay iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+
+    .back-btn {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 55;
+      background: rgba(25, 4, 14, 0.72);
+      border: 1px solid rgba(255, 130, 165, 0.4);
+      color: #fff;
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      display: none;
+    }
+
+    .heart-overlay.open .back-btn { display: inline-flex; align-items: center; gap: 6px; }
+  </style>
+</head>
+<body>
+  <div class="aurora"></div>
+  <canvas id="skyCanvas"></canvas>
+
+  <div class="topbar">
+    <button class="pill" id="musicBtn">♪ Мелодия: выкл</button>
+    <div class="year-badge" id="yearBadge" title="Нажми 5 раз ✨">2027</div>
+  </div>
+
+  <main class="stage">
+    <header class="hero">
+      <div class="eyebrow">С теплом к Новому году</div>
+      <h1>Пусть этот год будет светлым</h1>
+    </header>
+
+    <div class="wish-hint">✨ Поймаешь комету на небе — сможешь загадать желание на 2027-й</div>
+
+    <!-- 3D-ёлочка из золотых огоньков -->
+    <div class="tree-wrap">
+      <canvas id="treeCanvas" title="Покрути ёлочку пальцем или нажми 5 раз на звезду"></canvas>
+    </div>
+
+    <!-- Новогоднее письмо-конверт -->
+    <section class="card-box">
+      <div class="envelope-wrap" id="envelopeTrigger">
+        <div class="wax-seal">💌</div>
+        <div style="font-size: 0.9rem; color: var(--gold-soft);">Нажми на печать, чтобы открыть письмо</div>
+      </div>
+
+      <div class="letter-body" id="letterBody">
+        <div class="letter-salutation" id="salutation">Дорогая Ақерке,</div>
+        <div class="letter-text" id="mainLetter"></div>
+        <div class="letter-sign" id="letterSign">С Новым 2027 годом ✨</div>
+      </div>
+    </section>
+
+    <!-- Компактный золотой билет прямо по верху кнопки -->
+    <section class="scratch-section">
+      <div class="scratch-label">Сотри золотой слой</div>
+      <div class="scratch-btn-wrap">
+        <button class="surprise-btn" id="openHeartBtn">Открытка ❤️</button>
+        <canvas id="scratchCanvas"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <!-- Модальное окно: Ловец желаний -->
+  <div class="modal-overlay" id="wishModal">
+    <div class="modal-card">
+      <div style="font-size: 2rem; margin-bottom: 6px;">🌠</div>
+      <div class="modal-title">Ты поймала комету!</div>
+      <div class="modal-desc">Загадай желание на 2027-й. Оно нигде не сохраняется и останется только твоим личным секретом.</div>
+      <textarea class="wish-input" id="wishInput" placeholder="Напиши своё желание здесь..."></textarea>
+      <div class="modal-actions">
+        <button class="gold-btn" id="sendWishBtn">Отправить в небо ✨</button>
+        <button class="ghost-btn" id="closeWishBtn">Позже</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Секретная пасхалка -->
+  <div class="modal-overlay" id="eggModal">
+    <div class="modal-card">
+      <div style="font-size: 2rem; margin-bottom: 6px;">🎄</div>
+      <div class="modal-title">Ты нашла секрет!</div>
+      <div class="modal-desc" id="eggText">Пусть 2027-й исполнит даже те мечты, о которых ты пока боишься говорить вслух. Мне с тобой по-настоящему хорошо ✨</div>
+      <button class="gold-btn" id="closeEggBtn">Улыбнулась</button>
+    </div>
+  </div>
+
+  <!-- Полноэкранное 3D-сердце -->
+  <div class="heart-overlay" id="heartOverlay">
+    <iframe id="heartFrame" title="3D Heart"></iframe>
+    <button class="back-btn" id="closeHeartBtn">← Вернуться к открытке</button>
+  </div>
+
+  <script>
+    // =========================================================
+    //   БЛОК НАСТРОЕК (легко поменять имя и текст)
+    // =========================================================
+    const CONFIG = {
+      name: "Ақерке",
+      salutation: "Дорогая Ақерке ❤️,",
+      letter: "Этот год подарил много разных дней, но самые тёплые из них — когда ты рядом или просто пишешь. 🥰✨\n\nПусть в 2027-м у тебя будет много уюта ☕, искреннего смеха 😊 и спокойствия на душе 💫. Я очень ценю наше общение… и, честно говоря, ты мне правда очень нравишься. 🤍❤️",
+      sign: "С Новым 2027 годом ✨\nс любовью Бекболот ❤️",
+      secretEgg: "Пусть 2027-й исполнит даже те мечты, о которых ты пока боишься говорить вслух. Мне с тобой по-настоящему хорошо ✨"
+    };
+
+    document.getElementById('salutation').textContent = CONFIG.salutation;
+    document.getElementById('mainLetter').textContent = CONFIG.letter;
+    document.getElementById('letterSign').textContent = CONFIG.sign;
+    document.getElementById('eggText').textContent = CONFIG.secretEgg;
+
+    // Открытие конверта
+    document.getElementById('envelopeTrigger').addEventListener('click', function () {
+      this.style.display = 'none';
+      document.getElementById('letterBody').classList.add('open');
+    });
+
+    // ---------------------------------------------------------
+    // 1. Музыкальная шкатулка (Web Audio API)
+    // ---------------------------------------------------------
+    let audioCtx = null;
+    let musicPlaying = false;
+    let musicTimer = null;
+    const musicBtn = document.getElementById('musicBtn');
+
+    const melody = [
+      [523.25, 0.4], [659.25, 0.4], [783.99, 0.6], [659.25, 0.4],
+      [698.46, 0.4], [880.00, 0.6], [783.99, 0.8],
+      [659.25, 0.4], [587.33, 0.4], [523.25, 0.8]
+    ];
+    let noteIdx = 0;
+
+    function playNote(freq, dur) {
+      if (!audioCtx || !musicPlaying) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.055, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur * 1.4);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur * 1.5);
+    }
+
+    function loopMelody() {
+      if (!musicPlaying) return;
+      const [freq, dur] = melody[noteIdx % melody.length];
+      playNote(freq, dur);
+      noteIdx++;
+      musicTimer = setTimeout(loopMelody, dur * 1000);
+    }
+
+    function stopMusic() {
+      musicPlaying = false;
+      clearTimeout(musicTimer);
+      musicBtn.textContent = '♪ Мелодия: выкл';
+      musicBtn.classList.remove('active');
+    }
+
+    musicBtn.addEventListener('click', () => {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (musicPlaying) {
+        stopMusic();
+      } else {
+        musicPlaying = true;
+        musicBtn.textContent = '♪ Мелодия: вкл';
+        musicBtn.classList.add('active');
+        loopMelody();
+      }
+    });
+
+    // ---------------------------------------------------------
+    // 2. Небо: снег + падающая комета (Ловец желаний)
+    // ---------------------------------------------------------
+    const sky = document.getElementById('skyCanvas');
+    const sctx = sky.getContext('2d');
+    let W = sky.width = window.innerWidth;
+    let H = sky.height = window.innerHeight;
+
+    window.addEventListener('resize', () => {
+      W = sky.width = window.innerWidth;
+      H = sky.height = window.innerHeight;
+    });
+
+    const flakes = Array.from({ length: 85 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: 0.9 + Math.random() * 2.4,
+      vy: 0.4 + Math.random() * 1.1,
+      vx: (Math.random() - 0.5) * 0.45,
+      a: 0.25 + Math.random() * 0.6
+    }));
+
+    const sparks = [];
+    function spawnSparkles(x, y, count = 28) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.2 + Math.random() * 4.2;
+        sparks.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 1,
+          size: 1.5 + Math.random() * 3
+        });
+      }
+    }
+
+    let comet = null;
+    function scheduleComet(delayMs) {
+      setTimeout(() => {
+        if (!comet && !heartOverlay.classList.contains('open')) {
+          const fromLeft = Math.random() > 0.5;
+          comet = {
+            x: fromLeft ? -40 : W + 40,
+            y: 65 + Math.random() * (H * 0.35),
+            vx: fromLeft ? 2.1 + Math.random() * 0.9 : -(2.1 + Math.random() * 0.9),
+            vy: 0.55 + Math.random() * 0.4,
+            trail: []
+          };
+        }
+        scheduleComet(10000 + Math.random() * 5000);
+      }, delayMs);
+    }
+    scheduleComet(3000);
+
+    sky.addEventListener('pointerdown', (e) => {
+      if (!comet) return;
+      const dist = Math.hypot(e.clientX - comet.x, e.clientY - comet.y);
+      if (dist <= 64) {
+        spawnSparkles(comet.x, comet.y, 44);
+        comet = null;
+        openWishModal();
+      }
+    });
+
+    function drawSky() {
+      sctx.clearRect(0, 0, W, H);
+
+      for (const f of flakes) {
+        f.y += f.vy;
+        f.x += f.vx + Math.sin(f.y * 0.015) * 0.25;
+        if (f.y > H + 10) { f.y = -10; f.x = Math.random() * W; }
+        if (f.x < -10) f.x = W + 10;
+        if (f.x > W + 10) f.x = -10;
+        sctx.beginPath();
+        sctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        sctx.fillStyle = `rgba(255, 250, 240, ${f.a})`;
+        sctx.fill();
+      }
+
+      if (comet) {
+        comet.trail.push({ x: comet.x, y: comet.y });
+        if (comet.trail.length > 26) comet.trail.shift();
+        comet.x += comet.vx;
+        comet.y += comet.vy;
+
+        for (let i = 0; i < comet.trail.length; i++) {
+          const pt = comet.trail[i];
+          const ratio = i / comet.trail.length;
+          sctx.beginPath();
+          sctx.arc(pt.x, pt.y, ratio * 5.2, 0, Math.PI * 2);
+          sctx.fillStyle = `rgba(246, 211, 130, ${ratio * 0.55})`;
+          sctx.fill();
+        }
+
+        sctx.save();
+        sctx.shadowColor = '#f6d382';
+        sctx.shadowBlur = 22;
+        sctx.beginPath();
+        sctx.arc(comet.x, comet.y, 7.5, 0, Math.PI * 2);
+        sctx.fillStyle = '#fff9df';
+        sctx.fill();
+        sctx.restore();
+
+        if (comet.x < -90 || comet.x > W + 90 || comet.y > H + 90) comet = null;
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vx *= 0.96;
+        sp.vy *= 0.96;
+        sp.life -= 0.022;
+        if (sp.life <= 0) { sparks.splice(i, 1); continue; }
+        sctx.beginPath();
+        sctx.arc(sp.x, sp.y, sp.size * sp.life, 0, Math.PI * 2);
+        sctx.fillStyle = `rgba(255, 224, 145, ${sp.life})`;
+        sctx.fill();
+      }
+
+      requestAnimationFrame(drawSky);
+    }
+    drawSky();
+
+    // ---------------------------------------------------------
+    // 3. 3D-ёлочка из золотых огоньков (Canvas)
+    // ---------------------------------------------------------
+    const treeCanvas = document.getElementById('treeCanvas');
+    const tctx = treeCanvas.getContext('2d');
+    const DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resizeTree() {
+      const rect = treeCanvas.parentElement.getBoundingClientRect();
+      treeCanvas.width = Math.max(1, Math.floor(rect.width * DPR));
+      treeCanvas.height = Math.max(1, Math.floor(rect.height * DPR));
+    }
+    resizeTree();
+    window.addEventListener('resize', resizeTree);
+
+    const treeDots = [];
+    const totalDots = 230;
+    for (let i = 0; i < totalDots; i++) {
+      const p = i / totalDots;
+      const y = -1 + p * 2;
+      const radius = Math.pow(p, 0.92) * 0.92;
+      const angle = i * 0.58;
+      const isOrnament = i % 15 === 0 && p > 0.16;
+      const color = isOrnament
+        ? (i % 30 === 0 ? '#ff6b8b' : '#ffeaa7')
+        : (p < 0.25 ? '#f6e3ba' : '#e8c37a');
+      treeDots.push({
+        baseAngle: angle,
+        radius,
+        y,
+        size: isOrnament ? 3.8 : 1.7 + Math.random() * 1.6,
+        color,
+        twinkle: Math.random() * Math.PI * 2,
+        isOrnament
+      });
+    }
+
+    let treeRot = 0;
+    let treeVel = 0.008;
+    let treeDragging = false;
+    let treeLastX = 0;
+    let starClicks = 0;
+
+    treeCanvas.addEventListener('pointerdown', (e) => {
+      const rect = treeCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      if (y < rect.height * 0.22 && Math.abs(x - rect.width / 2) < 42) {
+        starClicks++;
+        if (starClicks >= 5) {
+          starClicks = 0;
+          spawnSparkles(e.clientX, e.clientY, 40);
+          eggModal.classList.add('open');
+        }
+      }
+      treeDragging = true;
+      treeLastX = e.clientX;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!treeDragging) return;
+      const dx = e.clientX - treeLastX;
+      treeRot += dx * 0.012;
+      treeVel = dx * 0.0016;
+      treeLastX = e.clientX;
+    });
+
+    window.addEventListener('pointerup', () => { treeDragging = false; });
+
+    function drawTree(time) {
+      const w = treeCanvas.width;
+      const h = treeCanvas.height;
+      const cx = w / 2;
+      const cy = h * 0.54;
+      const scaleX = Math.min(w, h) * 0.42;
+      const scaleY = h * 0.41;
+
+      tctx.clearRect(0, 0, w, h);
+
+      if (!treeDragging) {
+        treeRot += treeVel;
+        treeVel += (0.0075 - treeVel) * 0.04;
+      }
+
+      const aura = tctx.createRadialGradient(cx, cy, 4, cx, cy, scaleX * 1.15);
+      aura.addColorStop(0, 'rgba(232, 195, 122, 0.18)');
+      aura.addColorStop(1, 'rgba(232, 195, 122, 0)');
+      tctx.fillStyle = aura;
+      tctx.beginPath();
+      tctx.arc(cx, cy, scaleX * 1.15, 0, Math.PI * 2);
+      tctx.fill();
+
+      const projected = treeDots.map(d => {
+        const a = d.baseAngle + treeRot;
+        const x = Math.cos(a) * d.radius;
+        const z = Math.sin(a) * d.radius;
+        const persp = 1 / (2.6 - z * 0.72);
+        return {
+          sx: cx + x * scaleX * persp * 2.1,
+          sy: cy + d.y * scaleY,
+          z,
+          r: d.size * DPR * persp * 2.1,
+          alpha: Math.max(0.2, Math.min(1, (z + 1.2) / 2.2)) * (0.72 + 0.28 * Math.sin(time * 0.003 + d.twinkle)),
+          color: d.color,
+          isOrnament: d.isOrnament
+        };
+      }).sort((a, b) => a.z - b.z);
+
+      for (const p of projected) {
+        tctx.save();
+        tctx.globalAlpha = p.alpha;
+        if (p.isOrnament) {
+          tctx.shadowColor = p.color;
+          tctx.shadowBlur = 12 * DPR;
+        }
+        tctx.beginPath();
+        tctx.arc(p.sx, p.sy, p.r, 0, Math.PI * 2);
+        tctx.fillStyle = p.color;
+        tctx.fill();
+        tctx.restore();
+      }
+
+      const starY = cy - scaleY - 6 * DPR;
+      const pulse = 1 + 0.12 * Math.sin(time * 0.0045);
+      tctx.save();
+      tctx.translate(cx, starY);
+      tctx.scale(pulse, pulse);
+      tctx.shadowColor = '#f6e3ba';
+      tctx.shadowBlur = 22 * DPR;
+      tctx.fillStyle = '#fff8dc';
+      tctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 === 0 ? 11 * DPR : 4.5 * DPR;
+        const ang = (i * Math.PI) / 5 - Math.PI / 2;
+        if (i === 0) tctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+        else tctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+      }
+      tctx.closePath();
+      tctx.fill();
+      tctx.restore();
+
+      requestAnimationFrame(drawTree);
+    }
+    requestAnimationFrame(drawTree);
+
+    // Модалка «Ловец желаний»
+    const wishModal = document.getElementById('wishModal');
+    const wishInput = document.getElementById('wishInput');
+    const openWishModal = () => wishModal.classList.add('open');
+    const closeWishModal = () => wishModal.classList.remove('open');
+
+    document.getElementById('closeWishBtn').addEventListener('click', closeWishModal);
+    wishModal.addEventListener('click', (e) => { if (e.target === wishModal) closeWishModal(); });
+
+    document.getElementById('sendWishBtn').addEventListener('click', () => {
+      const text = wishInput.value.trim();
+      closeWishModal();
+      wishInput.value = '';
+      const el = document.createElement('div');
+      el.className = 'flying-wish';
+      el.textContent = text ? `«${text}»` : 'Пусть сбудется ✨';
+      document.body.appendChild(el);
+      spawnSparkles(W / 2, H / 2, 34);
+      setTimeout(() => el.remove(), 3500);
+    });
+
+    // Пасхалка (5 тапов по 2027)
+    let yearClicks = 0;
+    const eggModal = document.getElementById('eggModal');
+    document.getElementById('yearBadge').addEventListener('click', () => {
+      yearClicks++;
+      if (yearClicks >= 5) {
+        yearClicks = 0;
+        spawnSparkles(W / 2, 80, 40);
+        eggModal.classList.add('open');
+      }
+    });
+    document.getElementById('closeEggBtn').addEventListener('click', () => eggModal.classList.remove('open'));
+    eggModal.addEventListener('click', (e) => { if (e.target === eggModal) eggModal.classList.remove('open'); });
+
+    // ---------------------------------------------------------
+    // 4. Компактный золотой билет (ровно по верху кнопки)
+    // ---------------------------------------------------------
+    const scratchCanvas = document.getElementById('scratchCanvas');
+    const scx = scratchCanvas.getContext('2d');
+    let scratching = false;
+    let cleared = false;
+
+    function initScratch() {
+      const rect = scratchCanvas.parentElement.getBoundingClientRect();
+      scratchCanvas.width = Math.max(1, Math.floor(rect.width));
+      scratchCanvas.height = Math.max(1, Math.floor(rect.height));
+
+      const grad = scx.createLinearGradient(0, 0, scratchCanvas.width, scratchCanvas.height);
+      grad.addColorStop(0, '#c89b46');
+      grad.addColorStop(0.45, '#f6e1a4');
+      grad.addColorStop(1, '#b88632');
+      scx.globalCompositeOperation = 'source-over';
+      scx.fillStyle = grad;
+      scx.fillRect(0, 0, scratchCanvas.width, scratchCanvas.height);
+
+      scx.fillStyle = 'rgba(42, 26, 8, 0.82)';
+      scx.font = '600 13px Montserrat, sans-serif';
+      scx.textAlign = 'center';
+      scx.textBaseline = 'middle';
+      scx.fillText('✨ Сотри меня ✨', scratchCanvas.width / 2, scratchCanvas.height / 2);
+    }
+    initScratch();
+
+    function scratchAt(clientX, clientY) {
+      if (cleared) return;
+      const rect = scratchCanvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      scx.globalCompositeOperation = 'destination-out';
+      scx.beginPath();
+      scx.arc(x, y, 18, 0, Math.PI * 2);
+      scx.fill();
+      checkProgress();
+    }
+
+    function checkProgress() {
+      const img = scx.getImageData(0, 0, scratchCanvas.width, scratchCanvas.height).data;
+      let transparent = 0;
+      const step = 12;
+      for (let i = 3; i < img.length; i += 4 * step) {
+        if (img[i] < 128) transparent++;
+      }
+      const total = img.length / (4 * step);
+      if (transparent / total >= 0.42) {
+        cleared = true;
+        scratchCanvas.style.opacity = '0';
+        setTimeout(() => { scratchCanvas.style.pointerEvents = 'none'; }, 550);
+      }
+    }
+
+    scratchCanvas.addEventListener('pointerdown', (e) => { scratching = true; scratchAt(e.clientX, e.clientY); });
+    window.addEventListener('pointermove', (e) => { if (scratching) scratchAt(e.clientX, e.clientY); });
+    window.addEventListener('pointerup', () => { scratching = false; });
+
+    // ---------------------------------------------------------
+    // 5. Интеграция 3D-сердца (Ақерке, 20 октября 2023)
+    // ---------------------------------------------------------
+    const HEART_HTML = `<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ақерке — 3D Heart</title>
+  <script id="config" type="application/json">
+    {
+      "name": "Ақерке",
+      "startDate": "2023-10-20",
+      "bgMusic": "music.mp3",
+      "letter": "Спасибо за тот день — 20 октября 2023 года, когда мы встретились. 💫❤️\\nС тех пор каждое общение с тобой делает мои дни светлее и теплее. 🥰✨ Честно признаюсь: ты мне очень нравишься, и я правда бесконечно рад, что ты есть в моей жизни. 🌹🤍"
+    }
+  <\/script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Cormorant+Garamond:ital,wght@1,600&family=Montserrat:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg-inner:#5a0b24; --bg-mid:#26030e; --bg-outer:#090004; --accent:#ff4d7d; --accent-soft:#ffc6d5; --panel-bg:rgba(35,4,16,0.58); --panel-border:rgba(255,130,165,0.3); }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    html,body { width:100%; height:100%; overflow:hidden; background:radial-gradient(circle at 50% 45%,var(--bg-inner) 0%,var(--bg-mid) 45%,var(--bg-outer) 100%); font-family:'Montserrat','Segoe UI',system-ui,sans-serif; color:#fff; user-select:none; -webkit-user-select:none; transition:background 0.8s ease; }
+    canvas { display:block; cursor:grab; touch-action:none; }
+    canvas:active { cursor:grabbing; }
+    .glow { position:fixed; inset:0; pointer-events:none; background:radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--accent) 26%, transparent) 0%, transparent 62%); z-index:1; transition:background 0.8s ease; }
+    .top-bar { position:fixed; top:14px; left:14px; right:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; z-index:4; pointer-events:none; }
+    .top-group { display:flex; gap:8px; flex-wrap:wrap; pointer-events:auto; }
+    .btn { background:var(--panel-bg); border:1px solid var(--panel-border); color:#fff; padding:8px 13px; border-radius:999px; font-size:0.78rem; font-family:inherit; cursor:pointer; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); transition:transform 0.2s ease, background 0.25s ease, border-color 0.25s ease; display:inline-flex; align-items:center; gap:6px; }
+    .btn:hover { background:color-mix(in srgb, var(--accent) 32%, var(--panel-bg)); border-color:var(--accent-soft); transform:translateY(-1px); }
+    .btn.active { background:color-mix(in srgb, var(--accent) 55%, var(--panel-bg)); border-color:#fff; }
+    .hint { position:fixed; top:58px; left:50%; transform:translateX(-50%); font-size:0.76rem; color:rgba(255,220,230,0.65); pointer-events:none; z-index:2; text-align:center; width:90%; letter-spacing:0.03em; }
+    .bottom-dock { position:fixed; left:50%; bottom:7.5vh; transform:translateX(-50%); display:flex; align-items:center; gap:10px; z-index:4; max-width:94vw; }
+    .nav-btn { width:40px; height:40px; border-radius:50%; border:1px solid var(--panel-border); background:var(--panel-bg); color:#fff; font-size:1.1rem; cursor:pointer; backdrop-filter:blur(8px); flex-shrink:0; }
+    .caption { text-align:center; cursor:pointer; padding:11px 24px; border-radius:999px; background:var(--panel-bg); border:1px solid var(--panel-border); backdrop-filter:blur(10px); transition:opacity 0.35s ease, transform 0.25s ease; min-width:210px; }
+    .caption.fade { opacity:0; transform:translateY(6px); }
+    .caption .phrase { font-size:clamp(1.2rem,2.8vw,2rem); font-style:italic; font-weight:500; text-shadow:0 0 16px var(--accent), 0 0 32px color-mix(in srgb, var(--accent) 60%, transparent); }
+    .caption .lang { margin-top:3px; font-size:0.72rem; color:var(--accent-soft); letter-spacing:0.06em; }
+    .modal-overlay { position:fixed; inset:0; background:rgba(8,0,5,0.65); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; z-index:10; opacity:0; pointer-events:none; transition:opacity 0.35s ease; padding:20px; overflow-y:auto; }
+    .modal-overlay.open { opacity:1; pointer-events:auto; }
+    .modal-card { width:100%; max-width:440px; background:linear-gradient(155deg,rgba(60,8,28,0.92),rgba(20,2,12,0.94)); border:1px solid var(--panel-border); border-radius:26px; padding:28px 26px; text-align:center; box-shadow:0 0 50px color-mix(in srgb, var(--accent) 35%, transparent); transform:scale(0.92); transition:transform 0.35s ease; }
+    .modal-overlay.open .modal-card { transform:scale(1); }
+    .modal-name { font-family:'Marck Script','Cormorant Garamond',cursive; font-size:3.25rem; color:#fff; text-shadow:0 0 22px var(--accent); margin-bottom:6px; }
+    .timer-box { display:flex; justify-content:center; gap:12px; margin:14px 0 18px; flex-wrap:wrap; }
+    .timer-unit { background:rgba(255,255,255,0.06); border:1px solid rgba(255,190,210,0.2); border-radius:14px; padding:8px 12px; min-width:68px; }
+    .timer-num { font-size:1.25rem; font-weight:500; color:#fff; }
+    .timer-lbl { font-size:0.65rem; color:var(--accent-soft); text-transform:uppercase; letter-spacing:0.06em; }
+    .letter-text { font-size:0.92rem; line-height:1.65; color:rgba(255,238,244,0.92); margin-bottom:22px; white-space:pre-line; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+  <\/script>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="top-bar" style="justify-content:center; gap:12px;">
+    <div class="top-group">
+      <button class="btn" id="soundBtn" style="display:none;">🔊 Звук: выкл</button>
+      <button class="btn" id="letterBtn">💌 Письмо</button>
+    </div>
+  </div>
+  <div class="hint" id="hint">Крути сердце • Нажми на слово внизу, чтобы найти его и услышать • Нажми на имя в центре</div>
+  <div class="bottom-dock">
+    <button class="nav-btn" id="prevBtn">‹</button>
+    <div class="caption" id="caption">
+      <div class="phrase" id="phraseText">Я тебя люблю</div>
+      <div class="lang" id="langText">Русский • нажми, чтобы найти</div>
+    </div>
+    <button class="nav-btn" id="nextBtn">›</button>
+  </div>
+  <div class="modal-overlay" id="modal">
+    <div class="modal-card">
+      <div class="modal-name" id="modalName"></div>
+      <div style="font-size:0.78rem;color:var(--accent-soft);letter-spacing:0.08em;">СО ДНЯ НАШЕЙ ВСТРЕЧИ (20 ОКТЯБРЯ 2023)</div>
+      <div class="timer-box">
+        <div class="timer-unit"><div class="timer-num" id="tDays">0</div><div class="timer-lbl">дней</div></div>
+        <div class="timer-unit"><div class="timer-num" id="tHours">0</div><div class="timer-lbl">часов</div></div>
+        <div class="timer-unit"><div class="timer-num" id="tMins">0</div><div class="timer-lbl">минут</div></div>
+        <div class="timer-unit"><div class="timer-num" id="tSecs">0</div><div class="timer-lbl">секунд</div></div>
+      </div>
+      <div class="letter-text" id="letterText"></div>
+      <button class="btn" id="closeModalBtn">Закрыть</button>
+    </div>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    const CONFIG = JSON.parse(document.getElementById('config').textContent);
+    const CENTER_NAME = CONFIG.name;
+    const RELATIONSHIP_START = CONFIG.startDate + 'T00:00:00';
+    const LOVE_LETTER = CONFIG.letter;
+
+    const THEMES = [
+      { name:'Рубин', bgInner:'#5a0b24', bgMid:'#26030e', bgOuter:'#090004', accent:'#ff4d7d', soft:'#ffc6d5', palette:['#ffd4de','#ff99b4','#ff6488','#ff3b6b','#ff8aa3','#ffffff'], glow:'#ff1e56', heartColor:0xff6b95 },
+      { name:'Нежно-розовый', bgInner:'#6b2048', bgMid:'#300b21', bgOuter:'#12020b', accent:'#ff85c0', soft:'#ffe0f0', palette:['#fff0f7','#ffc2e2','#ff99cf','#ff70bd','#f5a9d0','#ffffff'], glow:'#ff4da6', heartColor:0xff99cc },
+      { name:'Золотая ночь', bgInner:'#4f330c', bgMid:'#211404', bgOuter:'#080501', accent:'#ffb84d', soft:'#ffe7bd', palette:['#fff5d6','#ffdf99','#ffc966','#ffb84d','#ffd699','#ffffff'], glow:'#ff9900', heartColor:0xffc864 },
+      { name:'Космос', bgInner:'#2e105a', bgMid:'#120528', bgOuter:'#04010c', accent:'#b47cff', soft:'#e4d1ff', palette:['#f3e8ff','#d8b4fe','#c084fc','#a855f7','#f0abfc','#ffffff'], glow:'#8b5cf6', heartColor:0xc084fc }
+    ];
+    const PHRASES = [
+      {text:'Я тебя люблю',lang:'Русский',code:'ru-RU'},{text:'I love you',lang:'English',code:'en-US'},
+      {text:"Je t'aime",lang:'Français',code:'fr-FR'},{text:'Te amo',lang:'Español',code:'es-ES'},
+      {text:'Ti amo',lang:'Italiano',code:'it-IT'},{text:'Ich liebe dich',lang:'Deutsch',code:'de-DE'},
+      {text:'愛してる',lang:'日本語',code:'ja-JP'},{text:'我爱你',lang:'中文',code:'zh-CN'},
+      {text:'사랑해',lang:'한국어',code:'ko-KR'},{text:'أحبك',lang:'العربية',code:'ar-SA'},
+      {text:'Seni seviyorum',lang:'Türkçe',code:'tr-TR'},{text:'Nakupenda',lang:'Kiswahili',code:'sw-KE'},
+      {text:'Я тебе кохаю',lang:'Українська',code:'uk-UA'},{text:'Kocham cię',lang:'Polski',code:'pl-PL'},
+      {text:'Eu te amo',lang:'Português',code:'pt-BR'},{text:'Ik hou van jou',lang:'Nederlands',code:'nl-NL'},
+      {text:'Jag älskar dig',lang:'Svenska',code:'sv-SE'},{text:'Jeg elsker deg',lang:'Norsk',code:'nb-NO'},
+      {text:'Minä rakastan sinua',lang:'Suomi',code:'fi-FI'},{text:'Σ’ αγαπώ',lang:'Ελληνικά',code:'el-GR'},
+      {text:'Te iubesc',lang:'Română',code:'ro-RO'},{text:'Szeretlek',lang:'Magyar',code:'hu-HU'},
+      {text:'Обичам те',lang:'Български',code:'bg-BG'},{text:'Aš tave myliu',lang:'Lietuvių',code:'lt-LT'},
+      {text:'Es tevi mīlu',lang:'Latviešu',code:'lv-LV'},{text:'Ma armastan sind',lang:'Eesti',code:'et-EE'},
+      {text:'دوستت دارم',lang:'فارسی',code:'fa-IR'},{text:'मैं तुमसे प्यार करता हूँ',lang:'हिन्दी',code:'hi-IN'},
+      {text:'ฉันรักคุณ',lang:'ไทย',code:'th-TH'},{text:'Ես քեզ սիրում եմ',lang:'Հայերեն',code:'hy-AM'},
+      {text:'მე შენ მიყვარხარ',lang:'ქართული',code:'ka-GE'},{text:'Мин сине яратам',lang:'Татарча',code:'ru-RU'},
+      {text:'Мен сені сүйемін',lang:'Қазақша',code:'kk-KZ'}
+    ];
+
+    document.getElementById('modalName').textContent = CENTER_NAME;
+    document.getElementById('letterText').textContent = LOVE_LETTER;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth/window.innerHeight, 0.1, 200);
+    const getBaseDistance = () => { const a = window.innerWidth/window.innerHeight; return a<0.75?42:a<1.1?35:30; };
+    let baseZ = getBaseDistance();
+    camera.position.set(0, 0.3, baseZ);
+
+    const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ReinhardToneMapping;
+    document.body.appendChild(renderer.domElement);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.42, 0.55, 0.22));
+
+    const group = new THREE.Group();
+    scene.add(group);
+    let currentThemeIdx = 0;
+
+    function makeTextTexture(text, color, glowColor) {
+      const c = document.createElement('canvas'); const ctx = c.getContext('2d');
+      const fs = 48; ctx.font = 'italic 600 '+fs+'px "Segoe UI", system-ui, sans-serif';
+      const m = ctx.measureText(text); c.width = Math.ceil(m.width+56); c.height = Math.ceil(fs*1.45+40);
+      ctx.font = 'italic 600 '+fs+'px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.shadowColor=glowColor; ctx.shadowBlur=18; ctx.fillStyle=color;
+      ctx.fillText(text, c.width/2, c.height/2);
+      const tex = new THREE.CanvasTexture(c); tex.minFilter=THREE.LinearFilter; tex.magFilter=THREE.LinearFilter;
+      return { texture: tex, aspect: c.width/c.height };
+    }
+
+    function makeCenterNameTexture(name, glowColor) {
+      const c = document.createElement('canvas'); const ctx = c.getContext('2d');
+      const fs = 150; const font = fs+'px "Marck Script", "Cormorant Garamond", cursive, serif'; ctx.font = font;
+      const m = ctx.measureText(name); c.width = Math.max(512, Math.ceil(m.width+220)); c.height = Math.ceil(fs*1.5+140);
+      ctx.font = font; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.shadowColor=glowColor; ctx.shadowBlur=45; ctx.fillStyle='#ffd6e2'; ctx.fillText(name, c.width/2, c.height/2);
+      ctx.shadowColor='#ffffff'; ctx.shadowBlur=14; ctx.fillStyle='#fff9fb'; ctx.fillText(name, c.width/2, c.height/2);
+      const tex = new THREE.CanvasTexture(c); tex.minFilter=THREE.LinearFilter; tex.magFilter=THREE.LinearFilter;
+      return { texture: tex, aspect: c.width/c.height };
+    }
+
+    function makeHeartTexture() {
+      const c = document.createElement('canvas'); c.width=64; c.height=64; const ctx=c.getContext('2d');
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.moveTo(32,54); ctx.bezierCurveTo(6,36,4,14,20,12);
+      ctx.bezierCurveTo(28,11,32,18,32,22); ctx.bezierCurveTo(32,18,36,11,44,12); ctx.bezierCurveTo(60,14,58,36,32,54); ctx.fill();
+      return new THREE.CanvasTexture(c);
+    }
+    const heartTex = makeHeartTexture();
+
+    let centerNameSprite = null;
+    async function addCenterName() {
+      try { await document.fonts.load('150px "Marck Script"'); } catch(e){}
+      const theme = THEMES[currentThemeIdx];
+      const { texture, aspect } = makeCenterNameTexture(CENTER_NAME, theme.glow);
+      if (centerNameSprite) { centerNameSprite.material.map.dispose(); centerNameSprite.material.map=texture; centerNameSprite.material.needsUpdate=true; return; }
+      centerNameSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map:texture, transparent:true, opacity:0.98, depthWrite:false, depthTest:false }));
+      centerNameSprite.scale.set(3.2*aspect, 3.2, 1); centerNameSprite.position.set(0, 0.7, 0); centerNameSprite.renderOrder=10;
+      group.add(centerNameSprite);
+    }
+    addCenterName();
+
+    const heartPoint = (t, l=1) => ({ x: 16*Math.pow(Math.sin(t),3)*l*0.56, y: (13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t)+1.5)*l*0.56 });
+    const sprites = [];
+    let textureCache = PHRASES.map((p,i)=>makeTextTexture(p.text, THEMES[0].palette[i%THEMES[0].palette.length], THEMES[0].glow));
+    for (let i=0; i<440; i++) {
+      const pi = i%PHRASES.length; const { texture, aspect } = textureCache[pi];
+      const t = Math.random()*Math.PI*2; const r = 0.43+Math.pow(Math.random(),0.58)*0.67;
+      const pt = heartPoint(t,r); const zSpread = (1-Math.abs(r-0.55)*1.1)*4.8+1.2;
+      const mat = new THREE.SpriteMaterial({ map:texture, transparent:true, opacity:0.35+Math.random()*0.6, depthWrite:false, blending:THREE.AdditiveBlending });
+      const sp = new THREE.Sprite(mat); const sh = 0.55+Math.random()*0.65;
+      sp.scale.set(sh*aspect, sh, 1); sp.position.set(pt.x, pt.y, (Math.random()-0.5)*2*zSpread);
+      sp.userData = { phraseIndex:pi, baseOpacity:mat.opacity, baseScaleX:sh*aspect, baseScaleY:sh, phase:Math.random()*Math.PI*2 };
+      group.add(sp); sprites.push(sp);
+    }
+
+    const bgCount=65, bgGeo=new THREE.BufferGeometry(), bgPos=new Float32Array(bgCount*3), bgSpd=new Float32Array(bgCount);
+    for (let i=0; i<bgCount; i++) { bgPos[i*3]=(Math.random()-0.5)*55; bgPos[i*3+1]=(Math.random()-0.5)*42; bgPos[i*3+2]=(Math.random()-0.5)*38-10; bgSpd[i]=0.015+Math.random()*0.03; }
+    bgGeo.setAttribute('position', new THREE.BufferAttribute(bgPos,3));
+    const bgMat = new THREE.PointsMaterial({ map:heartTex, color:THEMES[0].heartColor, size:0.95, transparent:true, opacity:0.38, depthWrite:false, blending:THREE.AdditiveBlending });
+    scene.add(new THREE.Points(bgGeo, bgMat));
+
+    const bursts = [];
+    function spawnSparkBurst(wp) {
+      const n=46, geo=new THREE.BufferGeometry(), pos=new Float32Array(n*3), vel=[];
+      for (let i=0; i<n; i++) {
+        pos[i*3]=wp.x; pos[i*3+1]=wp.y; pos[i*3+2]=wp.z;
+        const th=Math.random()*Math.PI*2, ph=Math.acos(2*Math.random()-1), s=0.08+Math.random()*0.22;
+        vel.push(new THREE.Vector3(Math.sin(ph)*Math.cos(th)*s, Math.sin(ph)*Math.sin(th)*s, Math.cos(ph)*s));
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+      const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map:heartTex, color:THEMES[currentThemeIdx].heartColor, size:0.65, transparent:true, opacity:1, depthWrite:false, blending:THREE.AdditiveBlending }));
+      scene.add(pts); bursts.push({ pts, vel, life:1 });
+    }
+
+
+    let soundEnabled=true, audioCtx=null;
+    const bgMusic = new Audio(CONFIG.bgMusic || 'music.mp3');
+    bgMusic.loop = true;
+    bgMusic.volume = 0.45;
+    const soundBtn=document.getElementById('soundBtn');
+    const startAudio=()=>{ if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended')audioCtx.resume(); bgMusic.play().catch(()=>{}); };
+    startAudio();
+    window.addEventListener('pointerdown', startAudio, { once: true });
+    const playBeat=()=>{ if(!soundEnabled||!audioCtx)return; const n=audioCtx.currentTime; [0,0.22].forEach((o,i)=>{ const osc=audioCtx.createOscillator(), g=audioCtx.createGain(); osc.type='sine'; osc.frequency.setValueAtTime(i===0?68:54,n+o); osc.frequency.exponentialRampToValueAtTime(30,n+o+0.14); g.gain.setValueAtTime(0.001,n+o); g.gain.linearRampToValueAtTime(i===0?0.16:0.1,n+o+0.02); g.gain.exponentialRampToValueAtTime(0.001,n+o+0.18); osc.connect(g); g.connect(audioCtx.destination); osc.start(n+o); osc.stop(n+o+0.2); }); };
+    const speak=(p)=>{ if(!soundEnabled||!('speechSynthesis' in window))return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(p.text); u.lang=p.code; u.rate=0.92; u.pitch=1.05; speechSynthesis.speak(u); };
+    soundBtn.addEventListener('click', ()=>{ soundEnabled=!soundEnabled; if(soundEnabled){ startAudio(); } else { bgMusic.pause(); } soundBtn.textContent=soundEnabled?'🔊 Звук: вкл':'🔊 Звук: выкл'; soundBtn.classList.toggle('active',soundEnabled); });
+
+    const modal=document.getElementById('modal');
+    const openModal=()=>modal.classList.add('open'), closeModal=()=>modal.classList.remove('open');
+    document.getElementById('letterBtn').addEventListener('click', openModal);
+    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    modal.addEventListener('click', e=>{ if(e.target===modal)closeModal(); });
+    const updT=()=>{ const d=Math.max(0,Date.now()-new Date(RELATIONSHIP_START).getTime()), s=Math.floor(d/1000); document.getElementById('tDays').textContent=Math.floor(s/86400); document.getElementById('tHours').textContent=Math.floor((s%86400)/3600); document.getElementById('tMins').textContent=Math.floor((s%3600)/60); document.getElementById('tSecs').textContent=s%60; };
+    updT(); setInterval(updT,1000);
+
+    let dragging=false, downPos={x:0,y:0}, lx=0, ly=0, tRY=0, tRX=0, tZ=baseZ, focused=null, fTo=null;
+    const tCam=new THREE.Vector3(0,0.3,baseZ), ray=new THREE.Raycaster(), ndc=new THREE.Vector2(), hint=document.getElementById('hint');
+    const clearFocus=()=>{ if(!focused)return; focused=null; tCam.set(0,0.3,tZ); hint.textContent='Крути сердце • Нажми на слово внизу, чтобы найти его и услышать • Нажми на имя в центре'; if(fTo){clearTimeout(fTo);fTo=null;} };
+    renderer.domElement.addEventListener('pointerdown', e=>{ dragging=true; downPos={x:e.clientX,y:e.clientY}; lx=e.clientX; ly=e.clientY; clearFocus(); });
+    window.addEventListener('pointermove', e=>{ if(!dragging)return; tRY+=(e.clientX-lx)*0.006; tRX=THREE.MathUtils.clamp(tRX+(e.clientY-ly)*0.005,-0.65,0.65); lx=e.clientX; ly=e.clientY; });
+    window.addEventListener('pointerup', e=>{ if(dragging&&centerNameSprite&&Math.hypot(e.clientX-downPos.x,e.clientY-downPos.y)<6){ ndc.x=(e.clientX/window.innerWidth)*2-1; ndc.y=-(e.clientY/window.innerHeight)*2+1; ray.setFromCamera(ndc,camera); if(ray.intersectObject(centerNameSprite).length>0)openModal(); } dragging=false; });
+    window.addEventListener('wheel', e=>{ clearFocus(); tZ=THREE.MathUtils.clamp(tZ+e.deltaY*0.02,12,52); tCam.z=tZ; }, {passive:true});
+
+    const cap=document.getElementById('caption'), pEl=document.getElementById('phraseText'), lEl=document.getElementById('langText');
+    let aIdx=0;
+    const setLang=(i)=>{ aIdx=(i+PHRASES.length)%PHRASES.length; cap.classList.add('fade'); setTimeout(()=>{ pEl.textContent=PHRASES[aIdx].text; lEl.textContent=PHRASES[aIdx].lang+' • нажми, чтобы найти'; cap.classList.remove('fade'); },180); };
+    setInterval(()=>{ if(!focused&&!modal.classList.contains('open'))setLang(aIdx+1); },3800);
+    document.getElementById('prevBtn').addEventListener('click', ()=>{ clearFocus(); setLang(aIdx-1); });
+    document.getElementById('nextBtn').addEventListener('click', ()=>{ clearFocus(); setLang(aIdx+1); });
+    cap.addEventListener('click', ()=>{
+      const m=sprites.filter(s=>s.userData.phraseIndex===aIdx); if(!m.length)return;
+      const ch=m[Math.floor(Math.random()*m.length)]; focused=ch; const p=ch.position;
+      tRY=-Math.atan2(p.x,p.z); tRX=0; tCam.set(0,p.y*0.92,11.5); hint.textContent='Найдено: «'+PHRASES[aIdx].text+'»';
+      speak(PHRASES[aIdx]); setTimeout(()=>{ if(!focused)return; const wp=new THREE.Vector3(); ch.getWorldPosition(wp); spawnSparkBurst(wp); },360);
+      if(fTo)clearTimeout(fTo); fTo=setTimeout(clearFocus,3600);
+    });
+
+    window.addEventListener('resize', ()=>{ camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth,window.innerHeight); composer.setSize(window.innerWidth,window.innerHeight); baseZ=getBaseDistance(); if(!focused){tZ=baseZ;tCam.z=baseZ;} });
+    const clock=new THREE.Clock(), tmp=new THREE.Vector3(); let lastBeat=0;
+    (function animate(){
+      requestAnimationFrame(animate); const t=clock.getElapsedTime();
+      if(t-lastBeat>2.85){ lastBeat=t; playBeat(); }
+      if(!dragging&&!focused)tRY+=0.0022;
+      group.rotation.y+=(tRY-group.rotation.y)*(focused?0.11:0.07);
+      group.rotation.x+=(tRX-group.rotation.x)*(focused?0.11:0.07);
+      camera.position.lerp(tCam, focused?0.09:0.07);
+      group.scale.setScalar(1+Math.sin(t*2.2)*0.024+Math.sin(t*4.4)*0.01);
+      if(centerNameSprite){ const np=1+Math.sin(t*2.2)*0.05, a=centerNameSprite.material.map.image.width/centerNameSprite.material.map.image.height; centerNameSprite.scale.set(3.2*a*np,3.2*np,1); }
+      for(const sp of sprites){
+        const ud=sp.userData; sp.getWorldPosition(tmp); const df=THREE.MathUtils.clamp((tmp.z+10)/20,0.35,1);
+        let op=ud.baseOpacity*0.55*(0.85+Math.sin(t*2+ud.phase)*0.15)*df, mult=0.88+df*0.2;
+        if(sp===focused){ op=1; mult=2.35; } else if(focused){ op=ud.baseOpacity*0.18*df; mult=0.9; } else if(ud.phraseIndex===aIdx){ op=Math.min(1,0.95*df+0.15); mult=1.4; }
+        sp.material.opacity+=(op-sp.material.opacity)*0.1; sp.scale.x+=(ud.baseScaleX*mult-sp.scale.x)*0.1; sp.scale.y+=(ud.baseScaleY*mult-sp.scale.y)*0.1;
+      }
+      const arr=bgGeo.attributes.position.array;
+      for(let i=0;i<bgCount;i++){ arr[i*3+1]+=bgSpd[i]; arr[i*3]+=Math.sin(t+i)*0.005; if(arr[i*3+1]>21)arr[i*3+1]=-21; }
+      bgGeo.attributes.position.needsUpdate=true;
+      for(let i=bursts.length-1;i>=0;i--){
+        const b=bursts[i]; b.life-=0.018; if(b.life<=0){ scene.remove(b.pts); b.pts.geometry.dispose(); b.pts.material.dispose(); bursts.splice(i,1); continue; }
+        const a=b.pts.geometry.attributes.position.array;
+        for(let j=0;j<b.vel.length;j++){ a[j*3]+=b.vel[j].x; a[j*3+1]+=b.vel[j].y; a[j*3+2]+=b.vel[j].z; b.vel[j].multiplyScalar(0.96); }
+        b.pts.geometry.attributes.position.needsUpdate=true; b.pts.material.opacity=b.life;
+      }
+      composer.render();
+    })();
+  <\/script>
+</body>
+</html>`;
+
+    const heartOverlay = document.getElementById('heartOverlay');
+    const heartFrame = document.getElementById('heartFrame');
+    let heartLoaded = false;
+
+    const heartBgMusic = new Audio('music.mp3');
+    heartBgMusic.loop = true;
+    heartBgMusic.volume = 0.45;
+
+    document.getElementById('openHeartBtn').addEventListener('click', () => {
+      stopMusic();
+      heartBgMusic.play().catch(() => {});
+      if (!heartLoaded) {
+        heartFrame.srcdoc = HEART_HTML.replace("bgMusic.play().catch(()=>{});", "");
+        heartLoaded = true;
+      }
+      heartOverlay.classList.add('open');
+    });
+
+    document.getElementById('closeHeartBtn').addEventListener('click', () => {
+      heartOverlay.classList.remove('open');
+      heartBgMusic.pause();
+    });
+  </script>
+</body>
+</html>
