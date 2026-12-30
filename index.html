@@ -56,7 +56,7 @@
       z-index: 0;
     }
 
-    /* Верхняя панель (без кнопки звука) */
+    /* Верхняя панель (кнопка звука убрана) */
     .topbar {
       position: fixed;
       top: 14px;
@@ -116,14 +116,6 @@
       font-weight: 600;
       line-height: 1.1;
       text-shadow: 0 0 28px rgba(232, 195, 122, 0.28);
-    }
-
-    .subtitle {
-      margin-top: 8px;
-      font-size: 0.88rem;
-      font-weight: 300;
-      color: var(--muted);
-      line-height: 1.5;
     }
 
     .wish-hint {
@@ -546,126 +538,93 @@
     });
 
     // ---------------------------------------------------------
-    // 1. Автозапуск музыки на первой странице + Web Audio API (GainNode для iPhone)
+    // 1. Единая музыка (Web Audio API: AudioContext + GainNode)
+    //    Работает на iPhone / iOS Safari с плавным приглушением!
     // ---------------------------------------------------------
-    let mainAudioCtx = null;
-    let mainMusicPlaying = false;
-    let mainMusicTimer = null;
-    let noteIdx = 0;
+    const BASE_MUSIC_VOL = 0.45;
+    const DUCK_MUSIC_VOL = 0.10;
 
-    const melody = [
-      [523.25, 0.4], [659.25, 0.4], [783.99, 0.6], [659.25, 0.4],
-      [698.46, 0.4], [880.00, 0.6], [783.99, 0.8],
-      [659.25, 0.4], [587.33, 0.4], [523.25, 0.8]
-    ];
+    const bgMusic = new Audio('music.mp3');
+    bgMusic.loop = true;
+    bgMusic.preload = 'auto';
+    bgMusic.playsInline = true;
 
-    function ensureMainAudioCtx() {
-      if (!mainAudioCtx) mainAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (mainAudioCtx.state === 'suspended') mainAudioCtx.resume().catch(() => {});
-      return mainAudioCtx;
-    }
+    let audioCtx = null;
+    let musicSource = null;
+    let musicGain = null;
+    let musicStarted = false;
 
-    function playNote(freq, dur) {
-      if (!mainAudioCtx || !mainMusicPlaying) return;
-      const now = mainAudioCtx.currentTime;
-      const osc = mainAudioCtx.createOscillator();
-      const gain = mainAudioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.055, now + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur * 1.4);
-      osc.connect(gain);
-      gain.connect(mainAudioCtx.destination);
-      osc.start(now);
-      osc.stop(now + dur * 1.5);
-    }
-
-    function loopMelody() {
-      if (!mainMusicPlaying) return;
-      const [freq, dur] = melody[noteIdx % melody.length];
-      playNote(freq, dur);
-      noteIdx++;
-      mainMusicTimer = setTimeout(loopMelody, dur * 1000);
-    }
-
-    function startMainMusic() {
-      if (heartOverlay.classList.contains('open')) return;
-      ensureMainAudioCtx();
-      if (!mainMusicPlaying) {
-        mainMusicPlaying = true;
-        loopMelody();
+    function initAudioGraph() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
       }
-    }
-
-    function stopMainMusic() {
-      mainMusicPlaying = false;
-      clearTimeout(mainMusicTimer);
-    }
-
-    // Пробуем запустить сразу при загрузке, а для iOS Safari — гарантированно на первом касании
-    startMainMusic();
-    ['pointerdown', 'touchstart', 'click'].forEach(evt => {
-      window.addEventListener(evt, () => {
-        if (!heartOverlay.classList.contains('open')) startMainMusic();
-      }, { once: true, passive: true });
-    });
-
-    // ---------------------------------------------------------
-    // 2. Фоновая музыка 3D-сердца через GainNode (работает на iPhone!)
-    // ---------------------------------------------------------
-    const heartBgAudio = new Audio('music.mp3');
-    heartBgAudio.loop = true;
-    heartBgAudio.preload = 'auto';
-    heartBgAudio.playsInline = true;
-
-    let heartAudioCtx = null;
-    let heartSource = null;
-    let heartGainNode = null;
-    const BASE_HEART_VOL = 0.45;
-    const DUCK_HEART_VOL = 0.12;
-
-    function initHeartGainPipeline() {
-      if (!heartAudioCtx) {
-        heartAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      if (!heartSource) {
+      if (!musicSource && audioCtx) {
         try {
-          heartSource = heartAudioCtx.createMediaElementSource(heartBgAudio);
-          heartGainNode = heartAudioCtx.createGain();
-          heartGainNode.gain.setValueAtTime(BASE_HEART_VOL, heartAudioCtx.currentTime);
-          heartSource.connect(heartGainNode);
-          heartGainNode.connect(heartAudioCtx.destination);
-        } catch (err) {
-          // Если источник уже подключён или CORS мешает, остаёмся в безопасном режиме
-          console.warn('GainNode init fallback:', err);
+          musicSource = audioCtx.createMediaElementSource(bgMusic);
+          musicGain = audioCtx.createGain();
+          musicGain.gain.setValueAtTime(BASE_MUSIC_VOL, audioCtx.currentTime);
+          musicSource.connect(musicGain);
+          musicGain.connect(audioCtx.destination);
+        } catch (e) {
+          // Фоллбек, если браузер ограничил создание source
         }
       }
-      if (heartAudioCtx.state === 'suspended') {
-        heartAudioCtx.resume().catch(() => {});
-      }
     }
 
-    function setHeartMusicGain(targetVol, durationSec = 0.25) {
-      if (heartGainNode && heartAudioCtx) {
-        const now = heartAudioCtx.currentTime;
-        heartGainNode.gain.cancelScheduledValues(now);
-        heartGainNode.gain.setValueAtTime(heartGainNode.gain.value, now);
-        heartGainNode.gain.linearRampToValueAtTime(targetVol, now + durationSec);
+    function startBgMusic() {
+      initAudioGraph();
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      bgMusic.play().then(() => {
+        musicStarted = true;
+      }).catch(() => {
+        // На iOS автоплей сработает при первом касании экрана
+      });
+    }
+
+    function setHeartMusicVolume(targetVol, durationMs = 260) {
+      initAudioGraph();
+      if (musicGain && audioCtx) {
+        const now = audioCtx.currentTime;
+        const dur = Math.max(0.05, durationMs / 1000);
+        musicGain.gain.cancelScheduledValues(now);
+        musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+        musicGain.gain.linearRampToValueAtTime(Math.max(0, Math.min(1, targetVol)), now + dur);
       } else {
-        // Fallback для десктопа, если GainNode недоступен
-        heartBgAudio.volume = targetVol;
+        // Резерв для браузеров без GainNode
+        bgMusic.volume = Math.max(0, Math.min(1, targetVol));
       }
     }
 
+    // Автоматический запуск при загрузке страницы
+    startBgMusic();
+
+    // Страховка для iPhone/Safari: запуск при первом любом взаимодействии
+    const unlockAudio = () => {
+      if (!musicStarted || (audioCtx && audioCtx.state === 'suspended') || bgMusic.paused) {
+        startBgMusic();
+      }
+    };
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('touchstart', unlockAudio, { passive: true });
+    window.addEventListener('click', unlockAudio, { passive: true });
+
+    // Слушаем команды из 3D-сердца на приглушение/возврат громкости
     window.addEventListener('message', (e) => {
       if (e.data && e.data.type === 'heartMusicDuck') {
-        setHeartMusicGain(e.data.duck ? DUCK_HEART_VOL : BASE_HEART_VOL, e.data.duck ? 0.18 : 0.45);
+        if (e.data.duck) {
+          setHeartMusicVolume(DUCK_MUSIC_VOL, 180);
+        } else {
+          setHeartMusicVolume(BASE_MUSIC_VOL, 450);
+        }
       }
     });
 
     // ---------------------------------------------------------
-    // 3. Небо: снег + падающая комета (Ловец желаний)
+    // 2. Небо: снег + падающая комета (Ловец желаний)
     // ---------------------------------------------------------
     const sky = document.getElementById('skyCanvas');
     const sctx = sky.getContext('2d');
@@ -790,7 +749,7 @@
     drawSky();
 
     // ---------------------------------------------------------
-    // 4. 3D-ёлочка из золотых огоньков (Canvas)
+    // 3. 3D-ёлочка из золотых огоньков (Canvas)
     // ---------------------------------------------------------
     const treeCanvas = document.getElementById('treeCanvas');
     const tctx = treeCanvas.getContext('2d');
@@ -970,7 +929,7 @@
     eggModal.addEventListener('click', (e) => { if (e.target === eggModal) eggModal.classList.remove('open'); });
 
     // ---------------------------------------------------------
-    // 5. Компактный золотой билет (ровно по верху кнопки)
+    // 4. Компактный золотой билет (ровно по верху кнопки)
     // ---------------------------------------------------------
     const scratchCanvas = document.getElementById('scratchCanvas');
     const scx = scratchCanvas.getContext('2d');
@@ -1030,7 +989,7 @@
     window.addEventListener('pointerup', () => { scratching = false; });
 
     // ---------------------------------------------------------
-    // 6. Интеграция 3D-сердца (Ақерке, 20 октября 2023)
+    // 5. Интеграция 3D-сердца (Ақерке, 20 октября 2023)
     // ---------------------------------------------------------
     const HEART_HTML = `<!DOCTYPE html>
 <html lang="ru">
@@ -1042,7 +1001,6 @@
     {
       "name": "Ақерке",
       "startDate": "2023-10-20",
-      "bgMusic": "music.mp3",
       "letter": "Спасибо за тот день — 20 октября 2023 года, когда мы встретились. 💫❤️\\nС тех пор каждое общение с тобой делает мои дни светлее и теплее. 🥰✨ Честно признаюсь: ты мне очень нравишься, и я правда бесконечно рад, что ты есть в моей жизни. 🌹🤍"
     }
   <\/script>
@@ -1125,10 +1083,7 @@
     const LOVE_LETTER = CONFIG.letter;
 
     const THEMES = [
-      { name:'Рубин', bgInner:'#5a0b24', bgMid:'#26030e', bgOuter:'#090004', accent:'#ff4d7d', soft:'#ffc6d5', palette:['#ffd4de','#ff99b4','#ff6488','#ff3b6b','#ff8aa3','#ffffff'], glow:'#ff1e56', heartColor:0xff6b95 },
-      { name:'Нежно-розовый', bgInner:'#6b2048', bgMid:'#300b21', bgOuter:'#12020b', accent:'#ff85c0', soft:'#ffe0f0', palette:['#fff0f7','#ffc2e2','#ff99cf','#ff70bd','#f5a9d0','#ffffff'], glow:'#ff4da6', heartColor:0xff99cc },
-      { name:'Золотая ночь', bgInner:'#4f330c', bgMid:'#211404', bgOuter:'#080501', accent:'#ffb84d', soft:'#ffe7bd', palette:['#fff5d6','#ffdf99','#ffc966','#ffb84d','#ffd699','#ffffff'], glow:'#ff9900', heartColor:0xffc864 },
-      { name:'Космос', bgInner:'#2e105a', bgMid:'#120528', bgOuter:'#04010c', accent:'#b47cff', soft:'#e4d1ff', palette:['#f3e8ff','#d8b4fe','#c084fc','#a855f7','#f0abfc','#ffffff'], glow:'#8b5cf6', heartColor:0xc084fc }
+      { name:'Рубин', bgInner:'#5a0b24', bgMid:'#26030e', bgOuter:'#090004', accent:'#ff4d7d', soft:'#ffc6d5', palette:['#ffd4de','#ff99b4','#ff6488','#ff3b6b','#ff8aa3','#ffffff'], glow:'#ff1e56', heartColor:0xff6b95 }
     ];
     const PHRASES = [
       {text:'Я тебя люблю',lang:'Русский',code:'ru-RU'},{text:'I love you',lang:'English',code:'en-US'},
@@ -1248,22 +1203,28 @@
       scene.add(pts); bursts.push({ pts, vel, life:1 });
     }
 
-    let audioCtx=null;
-    const startAudio=()=>{ if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended')audioCtx.resume(); };
-    window.addEventListener('pointerdown', startAudio, { once: true });
-    const playBeat=()=>{ if(!audioCtx)return; const n=audioCtx.currentTime; [0,0.22].forEach((o,i)=>{ const osc=audioCtx.createOscillator(), g=audioCtx.createGain(); osc.type='sine'; osc.frequency.setValueAtTime(i===0?68:54,n+o); osc.frequency.exponentialRampToValueAtTime(30,n+o+0.14); g.gain.setValueAtTime(0.001,n+o); g.gain.linearRampToValueAtTime(i===0?0.16:0.1,n+o+0.02); g.gain.exponentialRampToValueAtTime(0.001,n+o+0.18); osc.connect(g); g.connect(audioCtx.destination); osc.start(n+o); osc.stop(n+o+0.2); }); };
+    let beatCtx=null;
+    const ensureBeatCtx=()=>{ if(!beatCtx) beatCtx=new (window.AudioContext||window.webkitAudioContext)(); if(beatCtx.state==='suspended') beatCtx.resume(); };
+    window.addEventListener('pointerdown', ensureBeatCtx, { once: true });
+    const playBeat=()=>{ if(!beatCtx)return; const n=beatCtx.currentTime; [0,0.22].forEach((o,i)=>{ const osc=beatCtx.createOscillator(), g=beatCtx.createGain(); osc.type='sine'; osc.frequency.setValueAtTime(i===0?68:54,n+o); osc.frequency.exponentialRampToValueAtTime(30,n+o+0.14); g.gain.setValueAtTime(0.001,n+o); g.gain.linearRampToValueAtTime(i===0?0.12:0.08,n+o+0.02); g.gain.exponentialRampToValueAtTime(0.001,n+o+0.18); osc.connect(g); g.connect(beatCtx.destination); osc.start(n+o); osc.stop(n+o+0.2); }); };
+
+    let duckTimeout=null;
     const speak=(p)=>{
       if(!('speechSynthesis' in window))return;
       speechSynthesis.cancel();
+      if(duckTimeout){ clearTimeout(duckTimeout); duckTimeout=null; }
       const u=new SpeechSynthesisUtterance(p.text);
       u.lang=p.code;
       u.rate=0.92;
       u.pitch=1.05;
       window.parent.postMessage({ type: 'heartMusicDuck', duck: true }, '*');
-      const restore=()=>{ window.parent.postMessage({ type: 'heartMusicDuck', duck: false }, '*'); };
+      const restore=()=>{
+        if(duckTimeout){ clearTimeout(duckTimeout); duckTimeout=null; }
+        window.parent.postMessage({ type: 'heartMusicDuck', duck: false }, '*');
+      };
       u.onend=restore;
       u.onerror=restore;
-      setTimeout(restore, 3200);
+      duckTimeout=setTimeout(restore, 3200);
       speechSynthesis.speak(u);
     };
 
@@ -1334,10 +1295,8 @@
     let heartLoaded = false;
 
     document.getElementById('openHeartBtn').addEventListener('click', () => {
-      stopMainMusic();
-      initHeartGainPipeline();
-      setHeartMusicGain(BASE_HEART_VOL, 0.2);
-      heartBgAudio.play().catch(() => {});
+      startBgMusic();
+      setHeartMusicVolume(BASE_MUSIC_VOL, 250);
       if (!heartLoaded) {
         heartFrame.srcdoc = HEART_HTML;
         heartLoaded = true;
@@ -1347,8 +1306,7 @@
 
     document.getElementById('closeHeartBtn').addEventListener('click', () => {
       heartOverlay.classList.remove('open');
-      heartBgAudio.pause();
-      startMainMusic();
+      setHeartMusicVolume(BASE_MUSIC_VOL, 250);
     });
   </script>
 </body>
