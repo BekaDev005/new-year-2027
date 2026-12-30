@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>С Новым 2027 годом ✨</title>
+  <meta name="description" content="Сюрприз для тебя к Новому 2027 году ✨❤️" />
+  <meta property="og:title" content="С Новым 2027 годом ✨" />
+  <meta property="og:description" content="Небольшая новогодняя открытка с теплом для тебя ❤️" />
+  <meta property="og:type" content="website" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet" />
@@ -52,39 +56,18 @@
       z-index: 0;
     }
 
-    /* Верхняя панель */
+    /* Верхняя панель (без кнопки звука) */
     .topbar {
       position: fixed;
       top: 14px;
       left: 14px;
       right: 14px;
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-end;
       align-items: center;
       z-index: 10;
       pointer-events: none;
     }
-
-    .pill {
-      pointer-events: auto;
-      background: var(--glass);
-      border: 1px solid var(--border);
-      color: var(--cream);
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-family: inherit;
-      cursor: pointer;
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      transition: transform 0.2s ease, border-color 0.25s ease, background 0.25s ease;
-    }
-
-    .pill:hover { transform: translateY(-1px); border-color: var(--gold); }
-    .pill.active { background: rgba(232, 195, 122, 0.22); border-color: var(--gold); color: var(--gold-soft); }
 
     .year-badge {
       pointer-events: auto;
@@ -174,7 +157,7 @@
     }
     #treeCanvas:active { cursor: grabbing; }
 
-    /* Конверт с новогодним письмом (гармонично интегрирован) */
+    /* Конверт с новогодним письмом */
     .card-box {
       width: 100%;
       max-width: 440px;
@@ -251,7 +234,7 @@
       color: var(--gold);
     }
 
-    /* Компактный золотой билет (аккуратно по верху кнопки) */
+    /* Компактный золотой билет */
     .scratch-section {
       width: 100%;
       max-width: 280px;
@@ -305,7 +288,7 @@
       transition: opacity 0.55s ease;
     }
 
-    /* Модальные окна (Ловец желаний и пасхалка) */
+    /* Модальные окна */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -469,7 +452,6 @@
   <canvas id="skyCanvas"></canvas>
 
   <div class="topbar">
-    <button class="pill" id="musicBtn">♪ Мелодия: выкл</button>
     <div class="year-badge" id="yearBadge" title="Нажми 5 раз ✨">2027</div>
   </div>
 
@@ -564,66 +546,126 @@
     });
 
     // ---------------------------------------------------------
-    // 1. Музыкальная шкатулка (Web Audio API)
+    // 1. Автозапуск музыки на первой странице + Web Audio API (GainNode для iPhone)
     // ---------------------------------------------------------
-    let audioCtx = null;
-    let musicPlaying = false;
-    let musicTimer = null;
-    const musicBtn = document.getElementById('musicBtn');
+    let mainAudioCtx = null;
+    let mainMusicPlaying = false;
+    let mainMusicTimer = null;
+    let noteIdx = 0;
 
     const melody = [
       [523.25, 0.4], [659.25, 0.4], [783.99, 0.6], [659.25, 0.4],
       [698.46, 0.4], [880.00, 0.6], [783.99, 0.8],
       [659.25, 0.4], [587.33, 0.4], [523.25, 0.8]
     ];
-    let noteIdx = 0;
+
+    function ensureMainAudioCtx() {
+      if (!mainAudioCtx) mainAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (mainAudioCtx.state === 'suspended') mainAudioCtx.resume().catch(() => {});
+      return mainAudioCtx;
+    }
 
     function playNote(freq, dur) {
-      if (!audioCtx || !musicPlaying) return;
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      if (!mainAudioCtx || !mainMusicPlaying) return;
+      const now = mainAudioCtx.currentTime;
+      const osc = mainAudioCtx.createOscillator();
+      const gain = mainAudioCtx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.linearRampToValueAtTime(0.055, now + 0.04);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur * 1.4);
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
+      gain.connect(mainAudioCtx.destination);
       osc.start(now);
       osc.stop(now + dur * 1.5);
     }
 
     function loopMelody() {
-      if (!musicPlaying) return;
+      if (!mainMusicPlaying) return;
       const [freq, dur] = melody[noteIdx % melody.length];
       playNote(freq, dur);
       noteIdx++;
-      musicTimer = setTimeout(loopMelody, dur * 1000);
+      mainMusicTimer = setTimeout(loopMelody, dur * 1000);
     }
 
-    function stopMusic() {
-      musicPlaying = false;
-      clearTimeout(musicTimer);
-      musicBtn.textContent = '♪ Мелодия: выкл';
-      musicBtn.classList.remove('active');
-    }
-
-    musicBtn.addEventListener('click', () => {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      if (musicPlaying) {
-        stopMusic();
-      } else {
-        musicPlaying = true;
-        musicBtn.textContent = '♪ Мелодия: вкл';
-        musicBtn.classList.add('active');
+    function startMainMusic() {
+      if (heartOverlay.classList.contains('open')) return;
+      ensureMainAudioCtx();
+      if (!mainMusicPlaying) {
+        mainMusicPlaying = true;
         loopMelody();
+      }
+    }
+
+    function stopMainMusic() {
+      mainMusicPlaying = false;
+      clearTimeout(mainMusicTimer);
+    }
+
+    // Пробуем запустить сразу при загрузке, а для iOS Safari — гарантированно на первом касании
+    startMainMusic();
+    ['pointerdown', 'touchstart', 'click'].forEach(evt => {
+      window.addEventListener(evt, () => {
+        if (!heartOverlay.classList.contains('open')) startMainMusic();
+      }, { once: true, passive: true });
+    });
+
+    // ---------------------------------------------------------
+    // 2. Фоновая музыка 3D-сердца через GainNode (работает на iPhone!)
+    // ---------------------------------------------------------
+    const heartBgAudio = new Audio('music.mp3');
+    heartBgAudio.loop = true;
+    heartBgAudio.preload = 'auto';
+    heartBgAudio.playsInline = true;
+
+    let heartAudioCtx = null;
+    let heartSource = null;
+    let heartGainNode = null;
+    const BASE_HEART_VOL = 0.45;
+    const DUCK_HEART_VOL = 0.12;
+
+    function initHeartGainPipeline() {
+      if (!heartAudioCtx) {
+        heartAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (!heartSource) {
+        try {
+          heartSource = heartAudioCtx.createMediaElementSource(heartBgAudio);
+          heartGainNode = heartAudioCtx.createGain();
+          heartGainNode.gain.setValueAtTime(BASE_HEART_VOL, heartAudioCtx.currentTime);
+          heartSource.connect(heartGainNode);
+          heartGainNode.connect(heartAudioCtx.destination);
+        } catch (err) {
+          // Если источник уже подключён или CORS мешает, остаёмся в безопасном режиме
+          console.warn('GainNode init fallback:', err);
+        }
+      }
+      if (heartAudioCtx.state === 'suspended') {
+        heartAudioCtx.resume().catch(() => {});
+      }
+    }
+
+    function setHeartMusicGain(targetVol, durationSec = 0.25) {
+      if (heartGainNode && heartAudioCtx) {
+        const now = heartAudioCtx.currentTime;
+        heartGainNode.gain.cancelScheduledValues(now);
+        heartGainNode.gain.setValueAtTime(heartGainNode.gain.value, now);
+        heartGainNode.gain.linearRampToValueAtTime(targetVol, now + durationSec);
+      } else {
+        // Fallback для десктопа, если GainNode недоступен
+        heartBgAudio.volume = targetVol;
+      }
+    }
+
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'heartMusicDuck') {
+        setHeartMusicGain(e.data.duck ? DUCK_HEART_VOL : BASE_HEART_VOL, e.data.duck ? 0.18 : 0.45);
       }
     });
 
     // ---------------------------------------------------------
-    // 2. Небо: снег + падающая комета (Ловец желаний)
+    // 3. Небо: снег + падающая комета (Ловец желаний)
     // ---------------------------------------------------------
     const sky = document.getElementById('skyCanvas');
     const sctx = sky.getContext('2d');
@@ -748,7 +790,7 @@
     drawSky();
 
     // ---------------------------------------------------------
-    // 3. 3D-ёлочка из золотых огоньков (Canvas)
+    // 4. 3D-ёлочка из золотых огоньков (Canvas)
     // ---------------------------------------------------------
     const treeCanvas = document.getElementById('treeCanvas');
     const tctx = treeCanvas.getContext('2d');
@@ -928,7 +970,7 @@
     eggModal.addEventListener('click', (e) => { if (e.target === eggModal) eggModal.classList.remove('open'); });
 
     // ---------------------------------------------------------
-    // 4. Компактный золотой билет (ровно по верху кнопки)
+    // 5. Компактный золотой билет (ровно по верху кнопки)
     // ---------------------------------------------------------
     const scratchCanvas = document.getElementById('scratchCanvas');
     const scx = scratchCanvas.getContext('2d');
@@ -988,7 +1030,7 @@
     window.addEventListener('pointerup', () => { scratching = false; });
 
     // ---------------------------------------------------------
-    // 5. Интеграция 3D-сердца (Ақерке, 20 октября 2023)
+    // 6. Интеграция 3D-сердца (Ақерке, 20 октября 2023)
     // ---------------------------------------------------------
     const HEART_HTML = `<!DOCTYPE html>
 <html lang="ru">
@@ -1018,7 +1060,6 @@
     .top-group { display:flex; gap:8px; flex-wrap:wrap; pointer-events:auto; }
     .btn { background:var(--panel-bg); border:1px solid var(--panel-border); color:#fff; padding:8px 13px; border-radius:999px; font-size:0.78rem; font-family:inherit; cursor:pointer; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); transition:transform 0.2s ease, background 0.25s ease, border-color 0.25s ease; display:inline-flex; align-items:center; gap:6px; }
     .btn:hover { background:color-mix(in srgb, var(--accent) 32%, var(--panel-bg)); border-color:var(--accent-soft); transform:translateY(-1px); }
-    .btn.active { background:color-mix(in srgb, var(--accent) 55%, var(--panel-bg)); border-color:#fff; }
     .btn-letter { padding:11px 24px; font-size:0.94rem; font-weight:500; letter-spacing:0.03em; box-shadow:0 0 22px rgba(255,77,125,0.28), inset 0 0 12px rgba(255,255,255,0.06); }
     .hint { position:fixed; top:68px; left:50%; transform:translateX(-50%); font-size:0.76rem; color:rgba(255,220,230,0.65); pointer-events:none; z-index:2; text-align:center; width:90%; letter-spacing:0.03em; }
     .bottom-dock { position:fixed; left:50%; bottom:7.5vh; transform:translateX(-50%); display:flex; align-items:center; gap:10px; z-index:4; max-width:94vw; }
@@ -1046,7 +1087,6 @@
   <div class="glow"></div>
   <div class="top-bar">
     <div class="top-group">
-      <button class="btn" id="soundBtn" style="display:none;">🔊 Звук: выкл</button>
       <button class="btn btn-letter" id="letterBtn">💌 Письмо</button>
     </div>
   </div>
@@ -1208,18 +1248,12 @@
       scene.add(pts); bursts.push({ pts, vel, life:1 });
     }
 
-
-    let soundEnabled=true, audioCtx=null;
-    const bgMusic = new Audio(CONFIG.bgMusic || 'music.mp3');
-    bgMusic.loop = true;
-    bgMusic.volume = 0.45;
-    const soundBtn=document.getElementById('soundBtn');
-    const startAudio=()=>{ if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended')audioCtx.resume(); bgMusic.play().catch(()=>{}); };
-    startAudio();
+    let audioCtx=null;
+    const startAudio=()=>{ if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended')audioCtx.resume(); };
     window.addEventListener('pointerdown', startAudio, { once: true });
-    const playBeat=()=>{ if(!soundEnabled||!audioCtx)return; const n=audioCtx.currentTime; [0,0.22].forEach((o,i)=>{ const osc=audioCtx.createOscillator(), g=audioCtx.createGain(); osc.type='sine'; osc.frequency.setValueAtTime(i===0?68:54,n+o); osc.frequency.exponentialRampToValueAtTime(30,n+o+0.14); g.gain.setValueAtTime(0.001,n+o); g.gain.linearRampToValueAtTime(i===0?0.16:0.1,n+o+0.02); g.gain.exponentialRampToValueAtTime(0.001,n+o+0.18); osc.connect(g); g.connect(audioCtx.destination); osc.start(n+o); osc.stop(n+o+0.2); }); };
+    const playBeat=()=>{ if(!audioCtx)return; const n=audioCtx.currentTime; [0,0.22].forEach((o,i)=>{ const osc=audioCtx.createOscillator(), g=audioCtx.createGain(); osc.type='sine'; osc.frequency.setValueAtTime(i===0?68:54,n+o); osc.frequency.exponentialRampToValueAtTime(30,n+o+0.14); g.gain.setValueAtTime(0.001,n+o); g.gain.linearRampToValueAtTime(i===0?0.16:0.1,n+o+0.02); g.gain.exponentialRampToValueAtTime(0.001,n+o+0.18); osc.connect(g); g.connect(audioCtx.destination); osc.start(n+o); osc.stop(n+o+0.2); }); };
     const speak=(p)=>{
-      if(!soundEnabled||!('speechSynthesis' in window))return;
+      if(!('speechSynthesis' in window))return;
       speechSynthesis.cancel();
       const u=new SpeechSynthesisUtterance(p.text);
       u.lang=p.code;
@@ -1232,7 +1266,6 @@
       setTimeout(restore, 3200);
       speechSynthesis.speak(u);
     };
-    soundBtn.addEventListener('click', ()=>{ soundEnabled=!soundEnabled; if(soundEnabled){ startAudio(); } else { bgMusic.pause(); } soundBtn.textContent=soundEnabled?'🔊 Звук: вкл':'🔊 Звук: выкл'; soundBtn.classList.toggle('active',soundEnabled); });
 
     const modal=document.getElementById('modal');
     const openModal=()=>modal.classList.add('open'), closeModal=()=>modal.classList.remove('open');
@@ -1300,40 +1333,13 @@
     const heartFrame = document.getElementById('heartFrame');
     let heartLoaded = false;
 
-    const heartBgMusic = new Audio('music.mp3');
-    heartBgMusic.loop = true;
-    heartBgMusic.volume = 0.45;
-
-    let duckAnim = null;
-    function setHeartMusicVolume(targetVol, duration = 260) {
-      if (duckAnim) clearInterval(duckAnim);
-      const startVol = heartBgMusic.volume;
-      const steps = 13;
-      const stepTime = duration / steps;
-      let current = 0;
-      duckAnim = setInterval(() => {
-        current++;
-        const progress = current / steps;
-        heartBgMusic.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * progress));
-        if (current >= steps) {
-          clearInterval(duckAnim);
-          duckAnim = null;
-        }
-      }, stepTime);
-    }
-
-    window.addEventListener('message', (e) => {
-      if (e.data && e.data.type === 'heartMusicDuck') {
-        setHeartMusicVolume(e.data.duck ? 0.12 : 0.45, e.data.duck ? 180 : 450);
-      }
-    });
-
     document.getElementById('openHeartBtn').addEventListener('click', () => {
-      stopMusic();
-      heartBgMusic.volume = 0.45;
-      heartBgMusic.play().catch(() => {});
+      stopMainMusic();
+      initHeartGainPipeline();
+      setHeartMusicGain(BASE_HEART_VOL, 0.2);
+      heartBgAudio.play().catch(() => {});
       if (!heartLoaded) {
-        heartFrame.srcdoc = HEART_HTML.replace("bgMusic.play().catch(()=>{});", "");
+        heartFrame.srcdoc = HEART_HTML;
         heartLoaded = true;
       }
       heartOverlay.classList.add('open');
@@ -1341,7 +1347,8 @@
 
     document.getElementById('closeHeartBtn').addEventListener('click', () => {
       heartOverlay.classList.remove('open');
-      heartBgMusic.pause();
+      heartBgAudio.pause();
+      startMainMusic();
     });
   </script>
 </body>
