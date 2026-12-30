@@ -1014,12 +1014,13 @@
     canvas { display:block; cursor:grab; touch-action:none; }
     canvas:active { cursor:grabbing; }
     .glow { position:fixed; inset:0; pointer-events:none; background:radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--accent) 26%, transparent) 0%, transparent 62%); z-index:1; transition:background 0.8s ease; }
-    .top-bar { position:fixed; top:14px; left:14px; right:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; z-index:4; pointer-events:none; }
+    .top-bar { position:fixed; top:18px; left:14px; right:14px; display:flex; justify-content:center; align-items:center; gap:12px; z-index:4; pointer-events:none; }
     .top-group { display:flex; gap:8px; flex-wrap:wrap; pointer-events:auto; }
     .btn { background:var(--panel-bg); border:1px solid var(--panel-border); color:#fff; padding:8px 13px; border-radius:999px; font-size:0.78rem; font-family:inherit; cursor:pointer; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); transition:transform 0.2s ease, background 0.25s ease, border-color 0.25s ease; display:inline-flex; align-items:center; gap:6px; }
     .btn:hover { background:color-mix(in srgb, var(--accent) 32%, var(--panel-bg)); border-color:var(--accent-soft); transform:translateY(-1px); }
     .btn.active { background:color-mix(in srgb, var(--accent) 55%, var(--panel-bg)); border-color:#fff; }
-    .hint { position:fixed; top:58px; left:50%; transform:translateX(-50%); font-size:0.76rem; color:rgba(255,220,230,0.65); pointer-events:none; z-index:2; text-align:center; width:90%; letter-spacing:0.03em; }
+    .btn-letter { padding:11px 24px; font-size:0.94rem; font-weight:500; letter-spacing:0.03em; box-shadow:0 0 22px rgba(255,77,125,0.28), inset 0 0 12px rgba(255,255,255,0.06); }
+    .hint { position:fixed; top:68px; left:50%; transform:translateX(-50%); font-size:0.76rem; color:rgba(255,220,230,0.65); pointer-events:none; z-index:2; text-align:center; width:90%; letter-spacing:0.03em; }
     .bottom-dock { position:fixed; left:50%; bottom:7.5vh; transform:translateX(-50%); display:flex; align-items:center; gap:10px; z-index:4; max-width:94vw; }
     .nav-btn { width:40px; height:40px; border-radius:50%; border:1px solid var(--panel-border); background:var(--panel-bg); color:#fff; font-size:1.1rem; cursor:pointer; backdrop-filter:blur(8px); flex-shrink:0; }
     .caption { text-align:center; cursor:pointer; padding:11px 24px; border-radius:999px; background:var(--panel-bg); border:1px solid var(--panel-border); backdrop-filter:blur(10px); transition:opacity 0.35s ease, transform 0.25s ease; min-width:210px; }
@@ -1043,10 +1044,10 @@
 </head>
 <body>
   <div class="glow"></div>
-  <div class="top-bar" style="justify-content:center; gap:12px;">
+  <div class="top-bar">
     <div class="top-group">
       <button class="btn" id="soundBtn" style="display:none;">🔊 Звук: выкл</button>
-      <button class="btn" id="letterBtn">💌 Письмо</button>
+      <button class="btn btn-letter" id="letterBtn">💌 Письмо</button>
     </div>
   </div>
   <div class="hint" id="hint">Крути сердце • Нажми на слово внизу, чтобы найти его и услышать • Нажми на имя в центре</div>
@@ -1217,7 +1218,20 @@
     startAudio();
     window.addEventListener('pointerdown', startAudio, { once: true });
     const playBeat=()=>{ if(!soundEnabled||!audioCtx)return; const n=audioCtx.currentTime; [0,0.22].forEach((o,i)=>{ const osc=audioCtx.createOscillator(), g=audioCtx.createGain(); osc.type='sine'; osc.frequency.setValueAtTime(i===0?68:54,n+o); osc.frequency.exponentialRampToValueAtTime(30,n+o+0.14); g.gain.setValueAtTime(0.001,n+o); g.gain.linearRampToValueAtTime(i===0?0.16:0.1,n+o+0.02); g.gain.exponentialRampToValueAtTime(0.001,n+o+0.18); osc.connect(g); g.connect(audioCtx.destination); osc.start(n+o); osc.stop(n+o+0.2); }); };
-    const speak=(p)=>{ if(!soundEnabled||!('speechSynthesis' in window))return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(p.text); u.lang=p.code; u.rate=0.92; u.pitch=1.05; speechSynthesis.speak(u); };
+    const speak=(p)=>{
+      if(!soundEnabled||!('speechSynthesis' in window))return;
+      speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(p.text);
+      u.lang=p.code;
+      u.rate=0.92;
+      u.pitch=1.05;
+      window.parent.postMessage({ type: 'heartMusicDuck', duck: true }, '*');
+      const restore=()=>{ window.parent.postMessage({ type: 'heartMusicDuck', duck: false }, '*'); };
+      u.onend=restore;
+      u.onerror=restore;
+      setTimeout(restore, 3200);
+      speechSynthesis.speak(u);
+    };
     soundBtn.addEventListener('click', ()=>{ soundEnabled=!soundEnabled; if(soundEnabled){ startAudio(); } else { bgMusic.pause(); } soundBtn.textContent=soundEnabled?'🔊 Звук: вкл':'🔊 Звук: выкл'; soundBtn.classList.toggle('active',soundEnabled); });
 
     const modal=document.getElementById('modal');
@@ -1290,8 +1304,33 @@
     heartBgMusic.loop = true;
     heartBgMusic.volume = 0.45;
 
+    let duckAnim = null;
+    function setHeartMusicVolume(targetVol, duration = 260) {
+      if (duckAnim) clearInterval(duckAnim);
+      const startVol = heartBgMusic.volume;
+      const steps = 13;
+      const stepTime = duration / steps;
+      let current = 0;
+      duckAnim = setInterval(() => {
+        current++;
+        const progress = current / steps;
+        heartBgMusic.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * progress));
+        if (current >= steps) {
+          clearInterval(duckAnim);
+          duckAnim = null;
+        }
+      }, stepTime);
+    }
+
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'heartMusicDuck') {
+        setHeartMusicVolume(e.data.duck ? 0.12 : 0.45, e.data.duck ? 180 : 450);
+      }
+    });
+
     document.getElementById('openHeartBtn').addEventListener('click', () => {
       stopMusic();
+      heartBgMusic.volume = 0.45;
       heartBgMusic.play().catch(() => {});
       if (!heartLoaded) {
         heartFrame.srcdoc = HEART_HTML.replace("bgMusic.play().catch(()=>{});", "");
